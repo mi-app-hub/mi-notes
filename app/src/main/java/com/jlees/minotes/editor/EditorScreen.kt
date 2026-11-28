@@ -2,9 +2,7 @@
 // the bottom rides on the keyboard.
 package com.jlees.minotes.editor
 
-import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
-import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.FilledTonalIconButton
@@ -22,6 +20,7 @@ import com.jlees.minotes.NotesViewModel
 import com.jlees.minotes.R
 import com.jlees.minotes.data.AppFont
 import com.jlees.minotes.home.shortDate
+import com.jlees.minotes.notes.counted
 import com.jlees.minotes.notes.wordCount
 import com.jlees.minotes.ui.notePage
 import com.jlees.minotes.ui.common.*
@@ -68,7 +67,7 @@ fun EditorScreen(
             setTextColor(ink); setHintTextColor(ui.cs.onSurfaceVariant.copy(alpha = 0.7f).toArgb())
             highlightColor = ui.cs.primary.copy(alpha = 0.3f).toArgb()
             if (android.os.Build.VERSION.SDK_INT >= 29) {
-                textCursorDrawable = GradientDrawable().apply { setColor(ui.cs.primary.toArgb()); setSize((2 * d).toInt(), 1) }
+                setCursor(ui.cs.primary.toArgb(), (2 * d).toInt())
                 // the cursor's and selection's drag handles in the accent too (Android draws them in its own colour)
                 val accent = ui.cs.primary.toArgb()
                 setTextSelectHandle(textSelectHandle!!.mutate().apply { setTint(accent) })
@@ -109,7 +108,7 @@ fun EditorScreen(
                 editor.requestFocus()
                 @Suppress("DEPRECATION")
                 androidx.core.view.ViewCompat.getWindowInsetsController(editor)?.show(androidx.core.view.WindowInsetsCompat.Type.ime())
-                    ?: ctx.getSystemService(InputMethodManager::class.java).showSoftInput(editor, 0)
+                    ?: editor.showKeyboard()
                 kotlinx.coroutines.delay(500)
                 if (androidx.core.view.ViewCompat.getRootWindowInsets(editor)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true) return@LaunchedEffect
             }
@@ -132,9 +131,9 @@ fun EditorScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // one line: the folder (it gives way first when space runs out), then the time and the length
-                        Txt(vm.notes.folders.firstOrNull { it.id == current.folder }?.name ?: "No Folder", 13f, ui.cs.onSurface, ui.semibold,
+                        Txt(vm.notes.folder(current.folder)?.name ?: "No Folder", 13f, ui.cs.onSurface, ui.semibold,
                             Modifier.weight(1f, fill = false), maxLines = 1)
-                        Txt("  ·  ${shortDate(current.edited)}  ·  ${if (words == 1) "1 word" else "$words words"}", 13f, ui.cs.onSurfaceVariant, ui.regular, maxLines = 1)
+                        Txt("  ·  ${shortDate(current.edited)}  ·  ${counted(words, "word")}", 13f, ui.cs.onSurfaceVariant, ui.regular, maxLines = 1)
                     }
                     if (current.pinned) Sym("keep", 20f, ui.cs.primary, Modifier.padding(end = 4.dp))
                     androidx.compose.material3.IconButton(onClick = { vm.menuFor = id }, colors = IconButtonDefaults.iconButtonColors()) {

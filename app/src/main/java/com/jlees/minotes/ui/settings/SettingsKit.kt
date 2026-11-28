@@ -51,6 +51,8 @@ class SettingsSection(val id: String, val title: String, val icon: String, val s
 fun Item(
     icon: String, title: String, subtitle: String? = null, danger: Boolean = false,
     onClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, below: (@Composable () -> Unit)? = null,
+    /** In place of [icon]'s tonal circle: a 40dp tile of the row's own (another mi. app's icon in More mi. Apps). */
+    leading: (@Composable () -> Unit)? = null,
 ) {
     val ui = LocalUi.current
     Column(Modifier.fillMaxWidth()) {
@@ -59,7 +61,7 @@ fun Item(
                 .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
+            if (leading != null) leading() else Box(
                 Modifier.size(40.dp).clip(CircleShape).background(if (danger) ui.cs.errorContainer else ui.cs.secondaryContainer),
                 contentAlignment = Alignment.Center,
             ) { Sym(icon, 22f, if (danger) ui.cs.onErrorContainer else ui.cs.onSecondaryContainer) }
@@ -116,5 +118,22 @@ fun ExpandItem(icon: String, title: String, subtitle: String?, value: String?, d
             }
         })
         if (open) Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) { options { open = false } }
+    }
+}
+
+/** One option under an [ExpandItem]: lined up under the row's title, with an optional [leading] tile and [detail] line. */
+@Composable
+fun OptionRow(label: String, selected: Boolean, leading: (@Composable () -> Unit)? = null, detail: String? = null, onClick: () -> Unit) {
+    val ui = LocalUi.current
+    Row(
+        Modifier.fillMaxWidth().touchable(onClick = onClick).heightIn(min = 48.dp).padding(start = 72.dp, end = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leading != null) Box(Modifier.padding(end = 12.dp)) { leading() }
+        Column(Modifier.weight(1f).padding(vertical = if (detail != null) 6.dp else 0.dp)) {
+            Txt(label, 15f, ui.cs.onSurface, ui.semibold)
+            detail?.let { Txt(it, 12f, ui.cs.onSurfaceVariant, ui.regular, maxLines = 2) }
+        }
+        if (selected) Sym("check", 20f, ui.cs.primary)
     }
 }

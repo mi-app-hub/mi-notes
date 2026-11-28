@@ -7,6 +7,15 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- added by ML Kit's reporting (removed below), which mi. Notes doesn't use -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <!-- the other mi. apps (Settings › About › More mi. Apps opens one if it's installed): Android 11+ hides other apps
+         unless they're named here -->
+    <queries>
+        <package android:name="com.jlees.mibrowser" />
+        <package android:name="com.jlees.mibudget" />
+        <package android:name="com.jlees.miedits" />
+        <package android:name="com.jlees.misports" />
+        <package android:name="com.jlees.miweather" />
+    </queries>
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
@@ -21,10 +30,6 @@
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density"
             android:theme="@style/Theme.Mi.Splash">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- text shared from another app becomes a new note -->
             <!-- minotes://new and minotes://append, for automation apps (Tasker): they only add text. Not BROWSABLE, so a
                  web page can't open them; only an app on the phone can -->
@@ -40,6 +45,43 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- the launcher's way in: hands straight on to MainActivity in mi. Notes' own task (AppIcon.kt). In a task of
+             its own, gone at once, so switching the app icon (which removes the task its alias opened) closes nothing.
+             It wears the splash theme: Android draws the splash for the screen the launcher opens, so this is the one -->
+        <activity
+            android:name=".LaunchActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@style/Theme.Mi.Splash" />
+        <!-- mi. Notes on the home screen: one entry per app icon look, the one picked turned on (Look & Feel › App Icon,
+             AppIcon.kt); both open LaunchActivity -->
+        <activity-alias
+            android:name=".AppIconDark"
+            android:targetActivity=".LaunchActivity"
+            android:exported="true"
+            android:enabled="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".AppIconLight"
+            android:targetActivity=".LaunchActivity"
+            android:icon="@mipmap/ic_launcher_light"
+            android:roundIcon="@mipmap/ic_launcher_light"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <provider
             android:name="androidx.core.content.FileProvider"

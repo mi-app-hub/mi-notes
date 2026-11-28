@@ -2,6 +2,7 @@
 // them. Note and folder changes themselves are NotesStore's; this decides when they happen (with Undo, mostly).
 package com.jlees.minotes
 
+import com.jlees.minotes.notes.counted
 import com.jlees.minotes.notes.expiredWords
 import com.jlees.minotes.notes.expiredCount
 import com.jlees.minotes.data.KeepDeleted
@@ -205,7 +206,7 @@ class NotesViewModel(app: Application, private val saved: androidx.lifecycle.Sav
     fun moveTo(id: String, folderId: String?) {
         val before = notes[id]?.folder
         notes.move(id, folderId)
-        val name = notes.folders.firstOrNull { it.id == folderId }?.name ?: "All Notes"
+        val name = notes.folder(folderId)?.name ?: "All Notes"
         Notices.current = Undo("Moved to $name") { notes.move(id, before) }
     }
 
@@ -237,13 +238,13 @@ class NotesViewModel(app: Application, private val saved: androidx.lifecycle.Sav
         val added = notes.notes.size - before
         settings = b.settings.importedOver(settings)
         notes.purge(settings.keepDeleted.days) // what the import's question said would go, goes now (not silently at the next start)
-        Notices.show(if (added == 1) "Restored 1 note" else "Restored $added notes", done = true)
+        Notices.show("Restored ${counted(added, "note")}", done = true)
     }
 
     /** Notes from Import Notes, into the folder showing; [skipped] ("1 file was too big") ends the notice when set. */
     fun importNotes(added: List<Note>, skipped: String = "") {
         notes.addAll(added.map { it.copy(folder = folder) }, emptyList<Folder>())
-        val imported = if (added.size == 1) "Imported 1 note" else "Imported ${added.size} notes"
+        val imported = "Imported ${counted(added.size, "note")}"
         Notices.show(if (skipped.isEmpty()) imported else "$imported. $skipped", done = skipped.isEmpty())
     }
 

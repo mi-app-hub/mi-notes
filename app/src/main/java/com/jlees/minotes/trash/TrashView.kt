@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.jlees.minotes.Ask
 import com.jlees.minotes.NotesViewModel
+import com.jlees.minotes.notes.counted
 import com.jlees.minotes.notes.daysLeft
 import com.jlees.minotes.notes.displayTitle
 import com.jlees.minotes.notes.trashed
@@ -50,7 +51,7 @@ fun TrashView(vm: NotesViewModel) {
                         Column(Modifier.weight(1f)) {
                             Txt(displayTitle(n), 16f, ui.cs.onSurface, ui.bold, maxLines = 1)
                             val d = daysLeft(n, now, vm.settings.keepDeleted.days)
-                            Txt(if (d == 1) "1 day left" else "$d days left", 12f, ui.cs.primary, ui.semibold, maxLines = 1)
+                            Txt("${counted(d, "day")} left", 12f, ui.cs.primary, ui.semibold, maxLines = 1)
                         }
                         Sym("restore_from_trash", 22f, ui.cs.onSurfaceVariant, label = "Restore")
                     }

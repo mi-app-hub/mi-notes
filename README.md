@@ -39,7 +39,7 @@
 - **Nothing is lost**: Undo after every delete, undo and redo while writing, and Recently Deleted (30 days by default).
 - **Your data, your files**: one-file backups (`.minotesdata`), Markdown export of every note, and Markdown or text import. Share a note as text or as a Markdown file, or send text from any app into a new note.
 - **Shortcuts and automation**: New Note on the app icon, and `minotes://new` and `minotes://append` links for apps like Tasker (they only ever add text).
-- **Material 3 Expressive**: colours from your wallpaper, pure black dark mode, staggered, grid or list layouts, haptics and smooth motion.
+- **Material 3 Expressive**: colours from your wallpaper, pure black dark mode, staggered, grid or list layouts, a light or dark app icon, haptics and smooth motion.
 - **No accounts, no tracking.** The only connection is a check with GitHub for a newer version.
 
 See everything mi. Notes does in the **[User Guide](https://mi-app-hub.github.io/mi-notes/user)**.
@@ -62,6 +62,9 @@ How the code is organized is in the **[Developer Guide](https://mi-app-hub.githu
 ## More mi. Apps
 - [mi. Browser](https://github.com/mi-app-hub/mi-browser): a simple, private browser built around one Pill.
 - [mi. Budget](https://github.com/mi-app-hub/mi-budget): your purchases, budgets and subscriptions, private on your phone.
+- [mi. Edits](https://github.com/mi-app-hub/mi-edits): a simple, private video and audio editor.
+- [mi. Sports](https://github.com/mi-app-hub/mi-sports): live scores for the teams, players and leagues you follow.
+- [mi. Weather](https://github.com/mi-app-hub/mi-weather): every detail of the weather where you are, all inside the app.
 
 ## License
 [MIT](LICENSE). The bundled font (Google Sans Flex, SIL Open Font License), icons (Material Symbols, Apache 2.0) and text recognition (Google ML Kit, ML Kit Terms of Service) keep their own licenses. mi. Notes collects no personal data: see the [Privacy Policy](https://mi-app-hub.github.io/mi-notes/privacy).

@@ -3,6 +3,7 @@
 // a note. Hold a note to drag it somewhere else, or let go to get its menu.
 package com.jlees.minotes.home
 
+import com.jlees.minotes.notes.counted
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.scrollBy
@@ -67,7 +68,7 @@ fun HomeScreen(vm: NotesViewModel, statusDp: Float, navDp: Float, imeDp: () -> F
     val s = vm.settings
     val haptics = LocalHaptics.current
     val shown = remember(vm.notes.notes, vm.folder, vm.query, s.sort) { visibleNotes(vm.notes.notes, vm.folder, vm.query, s.sort) }
-    val folderName = vm.notes.folders.firstOrNull { it.id == vm.folder }?.name
+    val folderName = vm.notes.folder(vm.folder)?.name
     val drag = remember { Drag() }
     var pressedId by remember { mutableStateOf<String?>(null) }
     val rootView = androidx.compose.ui.platform.LocalView.current
@@ -234,7 +235,7 @@ private fun DragCopy(vm: NotesViewModel, drag: Drag) {
 @Composable
 private fun GridItem(vm: NotesViewModel, n: Note, lifted: Boolean, pressed: Boolean, gestures: Modifier, modifier: Modifier, uniform: Boolean) {
     // under All Notes, each card says which folder it's in
-    val folder = if (vm.folder == null) vm.notes.folders.firstOrNull { it.id == n.folder }?.name else null
+    val folder = if (vm.folder == null) vm.notes.folder(n.folder)?.name else null
     Box(modifier) { NoteCardView(n, vm.settings.previewLines, vm.settings.showDates, lifted, pressed, folder, gestures, uniform) }
 }
 
@@ -268,7 +269,7 @@ private fun Header(vm: NotesViewModel, folderName: String?, count: Int) {
     Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Txt(folderName ?: "All Notes", 30f, ui.cs.onSurface, ui.extrabold, maxLines = 1)
-            Txt(if (count == 1) "1 note" else "$count notes", 13f, ui.cs.onSurfaceVariant, ui.regular, lineHeight = 18f)
+            Txt(counted(count, "note"), 13f, ui.cs.onSurfaceVariant, ui.regular, lineHeight = 18f)
         }
     }
 }
@@ -278,7 +279,7 @@ private fun Header(vm: NotesViewModel, folderName: String?, count: Int) {
 private fun FolderChips(vm: NotesViewModel) {
     val ui = LocalUi.current
     val haptics = LocalHaptics.current
-    val live = vm.notes.notes.filter { it.deletedAt == null }
+    val live = vm.notes.live
     val listState = rememberLazyListState()
     // the folder showing stays in view (it changes by swiping the Pill too)
     LaunchedEffect(vm.folder) {

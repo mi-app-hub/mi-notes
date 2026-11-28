@@ -67,6 +67,7 @@ private enum class Task(val label: String, val leaves: Boolean = false) {
     UNDO("Swipe right to undo"),
     REDO("Swipe left to redo"),
     RESTORE("Swipe a note right to restore it"),
+    DELETE_FOREVER("Swipe a note left to delete it for good"),
     LEAVE_TRASH("Swipe the search Pill left to go back", leaves = true),
     LEAVE_SETTINGS("Swipe the search Pill right to go back", leaves = true),
 }
@@ -77,8 +78,8 @@ private enum class Page(val title: String, val fromLeft: Boolean) { TRASH("Recen
 /** The tour. [inside]: the caption once the step's page is open. [chips]: what the step needs, ticked off as it's done. */
 private enum class Step(val title: String, val text: String, val inside: String = "", val chips: List<Task> = emptyList(), val page: Page? = null) {
     HOLD("Hold a Note", "Hold a note to pick it up, then drag it somewhere else. Let go without moving for its menu."),
-    TRASH("Recently Deleted", "Swipe the Pill right for Recently Deleted.", "Notes you delete wait here for a while.",
-        listOf(Task.RESTORE, Task.LEAVE_TRASH), Page.TRASH),
+    TRASH("Recently Deleted", "Swipe the Pill right for Recently Deleted.", "Notes you delete wait here for a while: put one back, or delete it for good.",
+        listOf(Task.RESTORE, Task.DELETE_FOREVER, Task.LEAVE_TRASH), Page.TRASH),
     SETTINGS("Settings", "Swipe the Pill left for Settings.", "Every setting is here. Inside a section, swipe its Pill right to go up a level.",
         listOf(Task.LEAVE_SETTINGS), Page.SETTINGS),
     SEARCH("Search", "Hold the Pill to search your notes."),
@@ -246,7 +247,7 @@ fun Walkthrough(vm: NotesViewModel) {
         // ---- the step's page, sliding in from its side with the finger
         val page = step.page
         if (page != null && pageP.value > 0f) GuidePage(
-            page, pageP.value, onPill = { pagePillRect = it }, onRow = { rowRect = it }, onRestore = { light(Task.RESTORE) },
+            page, pageP.value, onPill = { pagePillRect = it }, onRow = { rowRect = it }, onRestore = { light(Task.RESTORE) }, onDeleteForever = { light(Task.DELETE_FOREVER) },
             pillSwipe = Modifier.panGesture(
                 enabled = true,
                 onMove = { x, _ -> if (rowsDone()) { val pull = (if (page.fromLeft) -x else x) / screenW; scope.launch { pageP.snapTo((1f - pull).coerceIn(0f, 1f)) } } },
@@ -303,7 +304,7 @@ fun Walkthrough(vm: NotesViewModel) {
                 else -> when {
                     page == null -> null to Move.HOLD
                     !pageOpen -> barRect to if (page.fromLeft) Move.RIGHT else Move.LEFT
-                    !rowsDone() -> rowRect to Move.RIGHT
+                    !rowsDone() -> rowRect to if (Task.RESTORE in lit) Move.LEFT else Move.RIGHT
                     else -> pagePillRect to if (page.fromLeft) Move.LEFT else Move.RIGHT
                 }
             }
@@ -407,7 +408,7 @@ private fun GuideNote(p: Float, from: Rect?, undone: Boolean, onTool: (Rect) -> 
 
 /** A copy of Recently Deleted or Settings, [p] of the way in from its side, with its search Pill at the bottom. */
 @Composable
-private fun GuidePage(page: Page, p: Float, onPill: (Rect) -> Unit, onRow: (Rect) -> Unit, onRestore: () -> Unit, pillSwipe: Modifier) {
+private fun GuidePage(page: Page, p: Float, onPill: (Rect) -> Unit, onRow: (Rect) -> Unit, onRestore: () -> Unit, onDeleteForever: () -> Unit, pillSwipe: Modifier) {
     val ui = LocalUi.current
     Box(
         Modifier.fillMaxSize().zIndex(6f)
@@ -421,10 +422,11 @@ private fun GuidePage(page: Page, p: Float, onPill: (Rect) -> Unit, onRow: (Rect
             }
             if (page == Page.TRASH) {
                 Txt("Notes stay here for 30 days, then they're gone for good.", 13f, ui.cs.onSurfaceVariant, ui.regular, Modifier.padding(top = 12.dp, end = 12.dp), lineHeight = 18f)
-                // the app's own swipe row: right restores, left deletes for good
+                // the app's own swipe row: right restores, left deletes for good. Deleting asks first in the app; here
+                // the practice note says no and springs back, so it's still there for the other swipe
                 SwipeActionRow(
                     64.dp, onDelete = {}, Modifier.padding(top = 16.dp, end = 12.dp).onGloballyPositioned { onRow(it.boundsInRoot()) },
-                    onEdit = onRestore, editIcon = "restore_from_trash", editLabel = "Restore", askDelete = { answer -> answer(false) },
+                    onEdit = onRestore, editIcon = "restore_from_trash", editLabel = "Restore", askDelete = { answer -> onDeleteForever(); answer(false) },
                 ) {
                     Row(Modifier.fillMaxWidth().height(64.dp).background(ui.cs.surfaceContainerLow).padding(horizontal = 15.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.padding(end = 15.dp).size(44.dp).clip(CircleShape).background(rowTileColor()), contentAlignment = Alignment.Center) { Sym("sticky_note_2", 22f, ui.cs.onSurfaceVariant) }

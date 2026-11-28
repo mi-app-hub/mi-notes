@@ -14,6 +14,7 @@ const PROJECT_STRUCTURE = `
 │   └── src/main/
 │       ├── java/com/jlees/minotes/
 │       │   ├── MainActivity.kt      # Edge-to-edge host, text shared in from other apps
+│       │   ├── AppIcon.kt           # The home-screen icon (Dark or Light), the New Note shortcut
 │       │   ├── NotesViewModel.kt    # Holds the stores and app-wide UI state, coordinates Undo
 │       │   ├── notes/               # The saved format (Note.kt), NotesStore, rules, Markdown, sharing
 │       │   ├── editor/              # Rich text editor: spans, RichCodec, Formatting, NoteEditText, the Pill & Aa panel
@@ -21,9 +22,9 @@ const PROJECT_STRUCTURE = `
 │       │   ├── trash/               # Recently Deleted
 │       │   ├── onboarding/          # The hands-on gesture walkthrough
 │       │   ├── update/              # GitHub release checks and installs, What's New
-│       │   ├── data/ logic/         # Settings, JSON storage, backups; accent colours
+│       │   ├── data/ logic/         # Settings, JSON storage, backups; accent colours, feedback links
 │       │   └── ui/                  # App shell: sheets, dialogs, note menu; settings/ (one file per section)
-│       └── res/                     # Google Sans Flex, Material Symbols, launcher icon
+│       └── res/                     # Google Sans Flex, Material Symbols, launcher icons (Dark, Light)
 ├── docs/                    # This website (Next.js; colours from scripts/theme.mjs)
 └── PRIVACY.md               # The privacy policy, kept true by the code
 `.trim();

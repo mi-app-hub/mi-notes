@@ -1,6 +1,7 @@
 // Settings › Recently Deleted: how long deleted notes are kept, and emptying it now.
 package com.jlees.minotes.ui.settings
 
+import com.jlees.minotes.notes.counted
 import com.jlees.minotes.NotesViewModel
 import com.jlees.minotes.notes.trashed
 
@@ -10,7 +11,7 @@ fun trashSection(vm: NotesViewModel) = SettingsSection("deleted", "Recently Dele
     },
     SettingsRow("Empty Recently Deleted", "trash clear delete forever empty") {
         val n = trashed(vm.notes.notes).size
-        Item("delete", "Empty Recently Deleted", if (n == 0) "Nothing deleted" else if (n == 1) "1 note" else "$n notes", danger = true,
+        Item("delete", "Empty Recently Deleted", if (n == 0) "Nothing deleted" else counted(n, "note"), danger = true,
             onClick = if (n == 0) null else { { vm.emptyTrash() } })
     },
 ))

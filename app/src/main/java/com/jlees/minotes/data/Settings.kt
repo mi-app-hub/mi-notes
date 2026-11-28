@@ -25,6 +25,9 @@ interface Choice { val label: String }
     @SerialName("sans_flex") STANDARD("Standard"), @SerialName("rounded") ROUNDED("Rounded"), @SerialName("system") SYSTEM("System")
 }
 
+/** The home-screen icon's look (Look & Feel › App Icon): the pencil on near-black or on near-white. */
+@Serializable enum class AppIconStyle(override val label: String) : Choice { @SerialName("dark") DARK("Dark"), @SerialName("light") LIGHT("Light") }
+
 /** How the home page lays notes out: cards as tall as their note (staggered), cards all one size (grid), or rows. */
 @Serializable enum class NotesLayout(override val label: String) : Choice {
     @SerialName("grid") STAGGERED("Staggered"), @SerialName("uniform") GRID("Grid"), @SerialName("list") LIST("List")
@@ -64,6 +67,8 @@ data class Settings(
     val panAreas: Set<PanArea> = setOf(PanArea.SETTINGS, PanArea.NOTE_MENU),
     val fontScale: Float = 1f,
     val font: AppFont = AppFont.STANDARD,
+    /** Look & Feel › App Icon. */
+    val appIcon: AppIconStyle = AppIconStyle.DARK,
     val showStatusBar: Boolean = true,
     val rotateScreen: Boolean = true,
     // ---- Notes

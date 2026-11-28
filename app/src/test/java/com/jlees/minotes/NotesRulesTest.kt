@@ -40,6 +40,15 @@ class NotesRulesTest {
         assertEquals(1, daysLeft(note("x", deletedAt = 0), 30 * day - 1))
     }
 
+    @Test fun countsInWords() {
+        assertEquals("1 note", counted(1, "note"))
+        assertEquals("0 notes", counted(0, "note"))
+        assertEquals("3 notes", counted(3, "note"))
+        assertEquals("1 day", counted(1, "day"))
+        assertEquals("12 words", counted(12, "word"))
+        assertEquals("3 notes deleted more than 30 days ago", expiredWords(3, "30 Days"))
+    }
+
     // a blank title stays blank: the first line of text is never shown as the title (it's the text's own first line)
     @Test fun blankTitleStaysBlank() {
         assertEquals("Untitled", displayTitle(note("a", "", "\n  Groceries \nmilk")))

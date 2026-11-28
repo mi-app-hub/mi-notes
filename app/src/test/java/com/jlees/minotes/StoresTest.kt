@@ -38,6 +38,16 @@ class StoresTest {
         assertEquals(f.id, s[n.id]!!.folder)
     }
 
+    @Test fun findsFoldersAndLiveNotes() {
+        val s = store()
+        val f = s.addFolder("Work")
+        val kept = s.create(f.id); val gone = s.create(f.id)
+        s.delete(gone.id)
+        assertEquals("Work", s.folder(f.id)?.name)
+        assertEquals(null, s.folder(null)) // All Notes isn't a folder
+        assertEquals(listOf(kept.id), s.live.map { it.id }) // Recently Deleted's notes aren't live
+    }
+
     @Test fun savedNotesLoadBack() {
         val dir = Files.createTempDirectory("notes").toFile()
         val s = NotesStore(JsonStore(dir))

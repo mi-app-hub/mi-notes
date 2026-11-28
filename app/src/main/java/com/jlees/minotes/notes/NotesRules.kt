@@ -37,7 +37,10 @@ fun purgeExpired(notes: List<Note>, now: Long, days: Int = TRASH_DAYS) = notes.f
 fun expiredCount(notes: List<Note>, now: Long, days: Int): Int = notes.count { it.deletedAt != null && now - it.deletedAt >= days * DAY_MS }
 
 /** What deleting [n] notes past a period of [period] ("1 Week") says: "3 notes deleted more than 1 week ago". */
-fun expiredWords(n: Int, period: String) = "${if (n == 1) "1 note" else "$n notes"} deleted more than ${period.lowercase()} ago"
+fun expiredWords(n: Int, period: String) = "${counted(n, "note")} deleted more than ${period.lowercase()} ago"
+
+/** "1 note", "3 notes", "2 days": a count in words, the same everywhere one is shown ([thing] in the singular). */
+fun counted(n: Int, thing: String) = if (n == 1) "1 $thing" else "$n ${thing}s"
 
 /** Whole days left before a deleted note is gone (at least 1 while it's still there). */
 fun daysLeft(note: Note, now: Long, days: Int = TRASH_DAYS): Int {

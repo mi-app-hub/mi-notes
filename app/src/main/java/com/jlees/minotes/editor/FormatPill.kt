@@ -8,7 +8,6 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.layout.onGloballyPositioned
 
-import android.view.inputmethod.InputMethodManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -23,7 +22,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.jlees.minotes.notes.ListKind
 import com.jlees.minotes.ui.common.*
@@ -42,7 +40,6 @@ fun BoxScope.FormatPill(
     hidden: () -> Boolean = { false }, onPlace: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit = {},
 ) {
     val ui = LocalUi.current
-    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHaptics.current
     val dx = remember { Animatable(0f) }
@@ -53,12 +50,11 @@ fun BoxScope.FormatPill(
     // closing it brings the keyboard back, unless it closed for the format panel (which keeps the keyboard away)
     val panelNow by rememberUpdatedState(panel)
     InsertPanel(editor, insert, close = { insert = false }, keyboardBack = { !panelNow }, onSize = onInsertSize)
-    fun hideKeyboard() = ctx.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(editor.windowToken, 0)
     // the panel takes the keyboard's place: a keyboard that shows up late (after a long press, say) goes away again.
     // Tapping the text closes the panel first (NoteEditText.onTouchText), so that keyboard stays.
     @OptIn(ExperimentalLayoutApi::class) val keyboardUp = WindowInsets.isImeVisible
     // the panel keeps the keyboard away from the note; a keyboard for something else (its size box) is left be
-    LaunchedEffect(keyboardUp, panel) { if (panel && keyboardUp && editor.hasFocus()) hideKeyboard() }
+    LaunchedEffect(keyboardUp, panel) { if (panel && keyboardUp && editor.hasFocus()) editor.hideKeyboard() }
     // the keyboard put away (its hide key, Back): the text lets go too, so no cursor is left blinking. Not when a panel
     // took its place: the panel keeps the selection to act on
     val keyboardWasUp = remember { booleanArrayOf(false) }
@@ -144,7 +140,7 @@ fun BoxScope.FormatPill(
             Box { Row(Modifier.fillMaxWidth().height(70.dp).graphicsLayer { alpha = pillSwipeContentAlpha(dx.value, editor.canUndo, editor.canRedo) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                 Tool("text_format", "Text format", on = panel) {
                     // opening: the selection is kept for the panel's controls, and the keyboard goes until it closes
-                    if (panel) setPanel(false) else { insert = false; editor.holdSelection = true; editor.requestFocus(); editor.hideSelectionMenu(); hideKeyboard(); setPanel(true) }
+                    if (panel) setPanel(false) else { insert = false; editor.holdSelection = true; editor.requestFocus(); editor.hideSelectionMenu(); editor.hideKeyboard(); setPanel(true) }
                 }
                 val para = editor.listAt()
                 // undo and redo are the Pill's sideways swipes, so their place here goes to bold and numbered lists

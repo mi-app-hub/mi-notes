@@ -16,6 +16,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.jlees.minotes.AppIconPreview
+import com.jlees.minotes.appIconLook
+import com.jlees.minotes.data.AppIconStyle
 import com.jlees.minotes.NotesViewModel
 import com.jlees.minotes.data.PanArea
 import com.jlees.minotes.data.Settings
@@ -38,6 +44,7 @@ fun lookAndFeelSection(vm: NotesViewModel): SettingsSection {
             SwitchItem("contrast", "Pure Black", "True black backgrounds in dark mode", s.pureBlack) { set { copy(pureBlack = it) } }
         },
         SettingsRow("Accent Color", "colour wallpaper material you dynamic") { AccentItem(vm) },
+        SettingsRow("App Icon", "launcher home screen icon light dark logo") { AppIconItem(vm) },
         SettingsHeading("Text"),
         SettingsRow("Font Size", "text scale app") {
             SliderItem("format_size", "Font Size", "UI font size throughout mi. Notes", s.fontScale, 0.8f, 1.2f) { set { copy(fontScale = it) } }
@@ -95,6 +102,31 @@ private fun AccentItem(vm: NotesViewModel) {
                 ) {
                     if (isDyn) Sym("wallpaper", 22f, ui.cs.onTertiaryContainer, label = "Wallpaper colors")
                     if (selected && !isDyn) Sym("check", 22f, Color.White)
+                }
+            }
+        }
+    })
+}
+
+/** The home-screen icon's look: each one previewed as the home screen shows it, the picked one ringed in the accent. */
+@Composable
+private fun AppIconItem(vm: NotesViewModel) {
+    val ui = LocalUi.current
+    Item("apps", "App Icon", "How mi. Notes looks on your home screen", below = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            AppIconStyle.entries.forEach { style ->
+                val selected = vm.settings.appIcon == style
+                val (bg, fg) = appIconLook(style)
+                Column(
+                    Modifier.clip(RoundedCornerShape(16.dp)).touchable { vm.updateSettings { copy(appIcon = style) } }.padding(8.dp)
+                        .semantics(mergeDescendants = true) { contentDescription = "${style.label} app icon" + if (selected) ", chosen" else "" },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    // a ring in the accent round the one picked (a gap of the row's own colour between)
+                    Box(Modifier.size(68.dp).border(3.dp, if (selected) ui.cs.primary else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
+                        AppIconPreview(fg, bg, 56.dp)
+                    }
+                    Txt(style.label, 13f, if (selected) ui.cs.primary else ui.cs.onSurfaceVariant, if (selected) ui.bold else ui.semibold, Modifier.padding(top = 6.dp))
                 }
             }
         }

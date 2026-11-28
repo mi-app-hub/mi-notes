@@ -45,10 +45,10 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
      * Only a tap brings the keyboard up: never selecting (a long press, a double tap) and never focus alone. It waits out
      * the double-tap time, so the first tap of a double tap (which selects a word) doesn't open it either.
      */
-    private val keyboardForTap = Runnable {
-        if (tapOpensKeyboard && hasFocus() && selectionStart == selectionEnd)
-            context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(this, 0)
-    }
+    private val keyboardForTap = Runnable { if (tapOpensKeyboard && hasFocus() && selectionStart == selectionEnd) showKeyboard() }
+    /** The keyboard for this text, asked for outright (focus alone doesn't bring it: see [keyboardForTap]). */
+    fun showKeyboard() { context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(this, 0) }
+    fun hideKeyboard() { context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0) }
     /** The colour of ticked items' text. */
     var fadedInk = 0x80FFFFFF.toInt()
     /** Bumped on every change, so Compose can re-read the format state. */
@@ -165,6 +165,26 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
     var titled = false; private set
     /** The title line's text size and the room below it (px), set from the theme; [restyleTitle] applies them. */
     var titlePx = 0f; var titleGap = 0
+    /**
+     * The cursor: a [widthPx] bar in [color], as tall as its line, except on the title's last line, whose height includes
+     * the room below the title (TitleSpan): there it stops at the text instead of hanging down into that room.
+     */
+    @androidx.annotation.RequiresApi(29)
+    fun setCursor(color: Int, widthPx: Int) {
+        textCursorDrawable = object : Drawable() {
+            private val paint = android.graphics.Paint().apply { this.color = color }
+            override fun draw(canvas: android.graphics.Canvas) {
+                val b = bounds; val l = layout
+                // the bounds are the cursor's line in the layout's coordinates
+                val trim = if (titled && l != null && l.getLineForVertical(b.centerY()) == l.getLineForOffset(titleEnd().coerceAtLeast(0))) titleGap else 0
+                canvas.drawRect(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), (b.bottom - trim).toFloat(), paint)
+            }
+            override fun getIntrinsicWidth() = widthPx
+            override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+            override fun setColorFilter(filter: android.graphics.ColorFilter?) { paint.colorFilter = filter }
+            @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+        }
+    }
     /** The title as last handed to [onChange]: a title changed from outside (⋮ › Rename) differs from it. */
     var committedTitle = ""; private set
 
@@ -367,7 +387,14 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
         if (!busy && last >= 0 && (selStart > last || selEnd > last)) { main.post { if (length() > 0) setSelection(minOf(selectionStart, length() - 1).coerceAtLeast(0), minOf(selectionEnd, length() - 1).coerceAtLeast(0)) }; return }
         if (holdSelection && !busy && !typingNow) {
             // a collapse from outside (the toolbar closing): put the held selection back once Android is done with it
-            if (minOf(selStart, selEnd) != selS || maxOf(selStart, selEnd) != selE) main.post { if (holdSelection) sel().let { (a, b) -> setSelection(a, b) } }
+            if (selStart == selEnd) {
+                if (selStart != selS || selEnd != selE) main.post { if (holdSelection) sel().let { (a, b) -> setSelection(a, b) } }
+                return
+            }
+            // a different range is a selection handle dragged (handles never touch the text itself, so nothing let go
+            // of the hold): that's the selection to hold now, rather than snapping back to the first one
+            selS = minOf(selStart, selEnd).coerceAtLeast(0); selE = maxOf(selStart, selEnd).coerceAtLeast(0)
+            version++; onState()
             return
         }
         if (!busy && !typingNow && !touchedText && selS != selE && selStart == selEnd) lostRange = Triple(selS, selE, android.os.SystemClock.uptimeMillis())

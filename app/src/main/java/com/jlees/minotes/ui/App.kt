@@ -65,6 +65,9 @@ fun App(vm: NotesViewModel, activity: Activity) {
     val s = vm.settings
     val dark = when (s.themeMode) { ThemeMode.LIGHT -> false; ThemeMode.DARK -> true; ThemeMode.SYSTEM -> isSystemInDarkTheme() }
     val ctx = LocalContext.current
+    // the home-screen icon follows Look & Feel › App Icon (App only shows once the settings have loaded, so a restored
+    // backup's pick applies too); off the main thread, as it asks the package manager
+    LaunchedEffect(s.appIcon) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.jlees.minotes.applyAppIcon(ctx.applicationContext, s.appIcon) } }
     val baseScheme = if (s.accentColor == DYNAMIC_ACCENT && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
     } else rememberDynamicColorScheme(
@@ -211,7 +214,7 @@ fun App(vm: NotesViewModel, activity: Activity) {
                         if (s.layout == com.jlees.minotes.data.NotesLayout.LIST) com.jlees.minotes.home.NoteRowView(n, s.showDates, false, false, Modifier, rowHeight(s.uiPadding, s.fontScale) + 8f)
                         else com.jlees.minotes.home.NoteCardView(
                             n, s.previewLines, s.showDates, false, false,
-                            if (vm.folder == null) vm.notes.folders.firstOrNull { it.id == n.folder }?.name else null, Modifier,
+                            if (vm.folder == null) vm.notes.folder(n.folder)?.name else null, Modifier,
                             uniform = s.layout == com.jlees.minotes.data.NotesLayout.GRID,
                         )
                     }

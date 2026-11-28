@@ -2,6 +2,7 @@
 // frame (ModalFrame) and card (DialogCard).
 package com.jlees.minotes.ui
 
+import com.jlees.minotes.notes.counted
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -68,7 +69,7 @@ fun Dialogs(vm: NotesViewModel) {
                 val f = vm.notes.addFolder(name)
                 if (ask.thenMove != null) vm.moveTo(ask.thenMove, f.id) else vm.showFolder(f.id)
             }
-            is Ask.RenameFolder -> NameDialog("Rename Folder", vm.notes.folders.firstOrNull { it.id == ask.id }?.name.orEmpty(), "Name", close, requireText = true) { vm.notes.renameFolder(ask.id, it) }
+            is Ask.RenameFolder -> NameDialog("Rename Folder", vm.notes.folder(ask.id)?.name.orEmpty(), "Name", close, requireText = true) { vm.notes.renameFolder(ask.id, it) }
             is Ask.MoveNote -> MoveDialog(vm, ask.id, close)
             is Ask.FolderMenu -> FolderMenu(vm, ask.id, close)
             is Ask.Alert -> DialogCard(ask.title, actions = {
@@ -111,11 +112,11 @@ private fun ChoiceRow(icon: String, label: String, checked: Boolean = false, dan
 @Composable
 private fun FolderMenu(vm: NotesViewModel, id: String, close: () -> Unit) {
     val ui = LocalUi.current
-    val f = vm.notes.folders.firstOrNull { it.id == id } ?: return
-    val count = vm.notes.notes.count { it.deletedAt == null && it.folder == id }
+    val f = vm.notes.folder(id) ?: return
+    val count = vm.notes.live.count { it.folder == id }
     DialogCard(null, actions = { DialogAction("Cancel") { close() } }) {
         Txt(f.name, 18f, ui.cs.onSurface, ui.semibold, Modifier.padding(bottom = 4.dp), maxLines = 2)
-        Txt(if (count == 1) "1 note" else "$count notes", 12f, ui.cs.onSurfaceVariant, ui.regular, Modifier.padding(bottom = 12.dp), maxLines = 1)
+        Txt(counted(count, "note"), 12f, ui.cs.onSurfaceVariant, ui.regular, Modifier.padding(bottom = 12.dp), maxLines = 1)
         ChoiceRow("edit", "Rename Folder") { vm.ask = Ask.RenameFolder(id) }
         ChoiceRow("delete", "Delete Folder", danger = true) { close(); vm.deleteFolder(id) }
     }

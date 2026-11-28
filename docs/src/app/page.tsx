@@ -5,6 +5,7 @@ import { Download, ChevronRight, Zap, Palette, Shield, Sparkles, FolderOpen, Che
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { DeviceMockup } from "@/components/device-mockup";
+import { MORE_APPS } from "@/lib/apps";
 
 
 export default function Home() {
@@ -139,7 +140,7 @@ export default function Home() {
           tag="Aesthetic"
           tagColor="text-secondary bg-secondary-container border-secondary/20"
           title="Deeply, truly yours."
-          description="Pick an accent (or use your wallpaper) and the whole Material 3 colour scheme follows. Choose staggered cards, a grid or a list; square, soft or round corners; the spacing, the font and the size of your notes' text."
+          description="Pick an accent (or use your wallpaper) and the whole Material 3 colour scheme follows. Choose staggered cards, a grid or a list; square, soft or round corners; the spacing, the font and the size of your notes' text; and a light or dark icon on your home screen."
           bullets={[
             "Material You dynamic colour",
             "Staggered, Grid or List layouts",
@@ -175,13 +176,13 @@ export default function Home() {
         </div>
       </section>
 
-      {/* More mi. Apps: the other released apps in the family (mi-brand §10) */}
+      {/* More mi. Apps: every other app in the family (mi-brand §10) */}
       <section id="more-apps" className="max-w-6xl mx-auto px-6 pb-24">
         <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tighter mb-8 text-center">More mi. Apps</h2>
         <div className="grid sm:grid-cols-2 gap-4 max-w-3xl mx-auto">
           {MORE_APPS.map((a) => (
             <a key={a.name} href={a.site} className="flex items-center gap-4 p-5 rounded-3xl bg-surface-container hover:bg-surface-container-high transition-colors">
-              <img src={a.icon} alt={`${a.name} icon`} className="w-14 h-14 rounded-2xl shrink-0" />
+              <img src={a.icon} alt="" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} className="w-14 h-14 rounded-2xl shrink-0 bg-surface-container-highest" />
               <span className="min-w-0">
                 <span className="block font-extrabold text-lg">{a.name}</span>
                 <span className="block text-sm text-on-surface-variant">{a.line}</span>
@@ -198,11 +199,6 @@ export default function Home() {
   );
 }
 
-/** The other released mi. apps (the family table in the mi-brand skill), each linking to its own site. */
-const MORE_APPS = [
-  { name: "mi. Browser", line: "A simple, private browser built around one Pill", site: "https://mi-app-hub.github.io/mi-browser/", icon: "https://mi-app-hub.github.io/mi-browser/icon.png" },
-  { name: "mi. Budget", line: "Your purchases, budgets and subscriptions, private on your phone", site: "https://mi-app-hub.github.io/mi-budget/", icon: "https://mi-app-hub.github.io/mi-budget/icon.svg" },
-];
 
 /** Your data: where notes live and the ways out (backups, Markdown, sharing). */
 function YourData() {

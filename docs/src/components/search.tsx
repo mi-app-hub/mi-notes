@@ -47,6 +47,7 @@ const MOCK_DATA: SearchResult[] = [
   { title: "Theme", type: "Settings", href: "/user#setting-theme", excerpt: "Light, Dark, or follow the System." },
   { title: "Pure Black", type: "Settings", href: "/user#setting-pure-black", excerpt: "True black backgrounds in dark mode." },
   { title: "Accent Color", type: "Settings", href: "/user#setting-accent-color", excerpt: "Your wallpaper's colours, or one of the swatches." },
+  { title: "App Icon", type: "Settings", href: "/user#setting-app-icon", excerpt: "Dark or Light, on your home screen." },
   { title: "Font Size", type: "Settings", href: "/user#setting-font-size", excerpt: "The size of the app's own text." },
   { title: "Font", type: "Settings", href: "/user#setting-font", excerpt: "Standard, Rounded, or your phone's System font." },
   { title: "Pan Overflowed Text", type: "Settings", href: "/user#setting-pan-overflowed-text", excerpt: "Names too long to fit slide sideways to show the rest." },
@@ -84,7 +85,8 @@ const MOCK_DATA: SearchResult[] = [
   // About
   { title: "Check for Updates", type: "Settings", href: "/user#setting-check-for-updates", excerpt: "Ask GitHub for a newer version now." },
   { title: "Gesture Walkthrough", type: "Settings", href: "/user#setting-gesture-walkthrough", excerpt: "Try every swipe again, step by step." },
-  { title: "Report a Bug or Suggest a Feature", type: "Settings", href: "/user#setting-report-a-bug-or-suggest-a-feature", excerpt: "Open a new issue on GitHub." },
+  { title: "Report a Bug", type: "Settings", href: "/user#setting-report-a-bug", excerpt: "Tell us what isn't working, on GitHub." },
+  { title: "Suggest a Feature", type: "Settings", href: "/user#setting-suggest-a-feature", excerpt: "Share an idea for mi. Notes, on GitHub." },
   { title: "Credits", type: "Settings", href: "/user#setting-credits", excerpt: "The open-source projects mi. Notes is built with." },
 
   // Dev Guide Sections

@@ -166,7 +166,7 @@ export default function UserDocs() {
                     <GuideItem icon={<Indent size={18} />} title="Alignment and Indent" desc="Left, centre or right; indent a list item in or out, up to six levels." />
                   </div>
                   <div className="p-4 rounded-xl border border-outline-variant bg-surface-container-high text-[10px] sm:text-xs text-on-surface-variant">
-                    <p><strong>Pro Tip:</strong> your selection stays while the panel is open, so you can make it bold, bigger and yellow in one go.</p>
+                    <p><strong>Pro Tip:</strong> your selection stays while the panel is open, so you can make it bold, bigger and yellow in one go. Hold a word to select something new, and drag its handles to take in more.</p>
                   </div>
                 </div>
                 <DeviceMockup src="/images/format.jpg" color="purple" />
@@ -328,6 +328,7 @@ export default function UserDocs() {
                   <SettingItem title="Theme" desc="Light, Dark, or follow the System." />
                   <SettingItem title="Pure Black" desc="True black backgrounds in dark mode, for OLED screens." />
                   <SettingItem title="Accent Color" desc="Your wallpaper's colours, or one of the swatches. Yellow is mi. Notes' own." />
+                  <SettingItem title="App Icon" desc="How mi. Notes looks on your home screen: Dark (yellow on near-black) or Light (yellow on near-white). Each is shown as it will look." />
                   <SettingItem title="Font Size" desc="The size of the app's own text, 80% to 120%." />
                   <SettingItem title="Font" desc="Standard (Google Sans Flex), Rounded, or your phone's System font." />
                   <SettingItem title="Pan Overflowed Text" desc="Names too long to fit slide sideways to show the rest. Choose where: Settings, the Note Menu, Notes and Recently Deleted." />
@@ -362,7 +363,9 @@ export default function UserDocs() {
                   <SettingItem title="Check for Updates" desc="Ask GitHub for a newer version now. mi. Notes also checks by itself, at most every 12 hours." />
                   <SettingItem title="Gesture Walkthrough" desc="Try every swipe again, step by step." />
                   <SettingItem title="User Guide" desc="This page." />
-                  <SettingItem title="Report a Bug or Suggest a Feature" desc="Open a new issue on GitHub." />
+                  <SettingItem title="Report a Bug" desc="Tell us what isn&apos;t working. Opens a form on GitHub with your mi. Notes version filled in; nothing is sent until you submit it." />
+                  <SettingItem title="Suggest a Feature" desc="Share an idea for mi. Notes, on a GitHub form with your version filled in." />
+                  <SettingItem title="More mi. Apps" desc="Tap to see the other mi. apps: mi. Browser, mi. Budget, mi. Edits, mi. Sports and mi. Weather. Tap one to open it if you have it, or to see its page." />
                   <SettingItem title="Privacy Policy" desc="mi. Notes collects no personal data." />
                   <SettingItem title="Source Code" desc="The app's code, on GitHub." />
                   <SettingItem title="Credits" desc="The open-source projects mi. Notes is built with." />

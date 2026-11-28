@@ -17,8 +17,10 @@ shared `mi-design` library. Fix them in both places.
 | `update/` | GitHub release checks and installs (Updater, Updates), What's New after an update (WhatsNew) |
 | `scan/` | scanning text from a photo (the camera app) or a picture (Files) with ML Kit's bundled, on-device recognizer (Scan, three passes with mi. Budget's ImageEnhance); the mark before each line read from the picture (ScanMarks, pure) and the lines read back into lists, checklists and table rows (ScanLayout, pure) |
 
-Shell packages: `data/` (Settings, JsonStore/Saver, Backup), `logic/` (accent colours), `ui/` (App,
+Shell packages: `data/` (Settings, JsonStore/Saver, Backup), `logic/` (accent colours, the GitHub feedback links: Feedback), `ui/` (App,
 OverlaySheet, Colors, NoteMenu, Dialogs, `ui/settings/` one file per section, `ui/common/` widgets).
+At the top level: MainActivity, NotesViewModel, and AppIcon.kt (the home-screen icon's Dark and Light launcher entries,
+`LaunchActivity` they open, and the New Note shortcut).
 
 ## 2. The note format is the contract
 - A note body is `RichText(text, spans)`: plain text plus ranges, each with one `SpanType`. Paragraph kinds (`PARA`,
@@ -61,4 +63,7 @@ the phone only when the user shares or exports them.
 - Releases are one APK, `mi-notes-<version>-release.apk`, for 64-bit phones only (`arm64-v8a`): ML Kit's native code is
   per CPU type, and 32-bit phones are old budget models. Its native code is compressed in the APK (`useLegacyPackaging`).
 - Test on the `mi_notes_test` emulator only when needed, and shut it down afterwards; never the user's phone.
+- Launcher entries (the `AppIconDark` and `AppIconLight` aliases) open `LaunchActivity`, never `MainActivity`, and
+  `MainActivity` has no LAUNCHER filter: Android closes the task an alias opened when the alias is turned off, so
+  pointing them at `MainActivity` closes the app the moment its icon is changed (AppIcon.kt).
 - Commit or push only when asked. Never commit `keystore.properties` or `*.jks`.

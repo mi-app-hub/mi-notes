@@ -6,7 +6,6 @@ package com.jlees.minotes.editor
 import com.jlees.minotes.scan.rememberScanner
 
 import android.text.Layout
-import android.view.inputmethod.InputMethodManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.zIndex
@@ -34,7 +33,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.jlees.minotes.notes.ListKind
 import com.jlees.minotes.ui.common.*
@@ -56,8 +54,7 @@ internal fun BoxScope.InsertPanel(editor: NoteEditText, open: Boolean, close: ()
     // each leads straight on to writing: the keyboard comes back for the line after the divider, or in the block
     fun thenType(make: () -> Unit) {
         close(); make()
-        editor.requestFocus()
-        editor.context.getSystemService(InputMethodManager::class.java).showSoftInput(editor, 0)
+        editor.requestFocus(); editor.showKeyboard()
     }
     // scanned text goes in at the cursor (kept while the camera or Files is open), and writing carries on after it
     val scan = rememberScanner { text -> thenType { editor.insertLines(text) } }
@@ -137,19 +134,17 @@ internal fun BoxScope.EditorPanel(
     content: @Composable () -> Unit,
 ) {
     val ui = LocalUi.current
-    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val slide = remember { Animatable(1f) } // 1: below the screen, 0: in place
     val drag = remember { Animatable(0f) }  // how far the handle has pulled it down (px)
     var heightPx by remember { mutableFloatStateOf(0f) }
     var wasOpen by remember { mutableStateOf(false) }
     LaunchedEffect(open) {
-        val imm = ctx.getSystemService(InputMethodManager::class.java)
         if (ownsKeyboard) editor.tapOpensKeyboard = !open // tapping the text while it's open moves the cursor, no keyboard
         // its height again on every opening: onSizeChanged only reports a change, and closing reported 0 (so the text
         // had no room to scroll clear of a panel opened a second time)
-        if (open) { wasOpen = true; drag.snapTo(0f); imm.hideSoftInputFromWindow(editor.windowToken, 0); if (heightPx > 0f) onSize(heightPx.toInt()) }
-        else if (wasOpen && keyboardBack()) { editor.holdSelection = false; editor.requestFocus(); imm.showSoftInput(editor, 0) }
+        if (open) { wasOpen = true; drag.snapTo(0f); editor.hideKeyboard(); if (heightPx > 0f) onSize(heightPx.toInt()) }
+        else if (wasOpen && keyboardBack()) { editor.holdSelection = false; editor.requestFocus(); editor.showKeyboard() }
         slide.animateTo(if (open) 0f else 1f, if (open) Motion.enter(300) else Motion.exit(180))
         if (!open) onSize(0)
     }

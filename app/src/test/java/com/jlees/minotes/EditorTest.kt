@@ -99,6 +99,19 @@ class EditorTest {
         assertEquals(listOf(Triple(0, 5, "700")), rt.spans.map { Triple(it.start, it.end, it.value) })
     }
 
+    @Test fun aHeldSelectionGrowsWhenItsHandleIsDragged() {
+        val e = editor(RichText("hello world"))
+        e.requestFocus()
+        e.setSelection(0, 5)
+        e.holdSelection = true
+        e.setSelection(0, 11) // a selection handle dragged (handles don't touch the text itself)
+        ShadowLooper.idleMainLooper()
+        assertEquals(0 to 11, e.selectionStart to e.selectionEnd)
+        e.setSelection(11) // and the toolbar closing still doesn't lose it
+        ShadowLooper.idleMainLooper()
+        assertEquals(0 to 11, e.selectionStart to e.selectionEnd)
+    }
+
     @Test fun anExactSizeIsSavedReloadedAndExported() {
         val e = editor(RichText("Hello"))
         e.requestFocus()

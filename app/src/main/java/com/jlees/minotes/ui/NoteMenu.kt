@@ -113,7 +113,7 @@ fun NoteMenu(vm: NotesViewModel, fromTop: Boolean, statusDp: Float, navDp: Float
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Txt(displayTitle(n), 16f, ui.cs.onSurface, ui.bold, maxLines = 1)
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Txt(vm.notes.folders.firstOrNull { it.id == n.folder }?.name ?: "No Folder", 13f, ui.cs.onSurfaceVariant, ui.regular, Modifier.weight(1f, fill = false), maxLines = 1)
+                                Txt(vm.notes.folder(n.folder)?.name ?: "No Folder", 13f, ui.cs.onSurfaceVariant, ui.regular, Modifier.weight(1f, fill = false), maxLines = 1)
                                 Sym("chevron_right", 16f, ui.cs.onSurfaceVariant)
                             }
                         }

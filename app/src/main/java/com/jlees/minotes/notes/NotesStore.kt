@@ -28,6 +28,10 @@ class NotesStore(private val store: JsonStore) {
     }
 
     operator fun get(id: String?) = notes.firstOrNull { it.id == id }
+    /** The folder with [id] (null: none, or All Notes). */
+    fun folder(id: String?) = folders.firstOrNull { it.id == id }
+    /** The notes not in Recently Deleted. */
+    val live get() = notes.filter { it.deletedAt == null }
 
     /** A new, empty note at the top, in [folder]. */
     fun create(folder: String?, body: RichText = RichText(), title: String = ""): Note {

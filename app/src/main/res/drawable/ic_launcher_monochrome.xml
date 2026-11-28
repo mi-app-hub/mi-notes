@@ -9,6 +9,6 @@
             <clip-path android:pathData="M-200,-200 H200 V200 H-200 Z M-10.75,-9 V9 H-7.25 V-9 Z" />
             <path android:fillColor="#FFFFFFFF" android:pathData="M-24,-17 L-3,-3 Q0,0 -3,3 L-24,17 Z M-197,-17 H-31 Q-28,-17 -28,-14 V14 Q-28,17 -31,17 H-197 Q-200,17 -200,14 V-14 Q-200,-17 -197,-17 Z" />
         </group>
-        <path android:fillColor="#FFFFFFFF" android:pathData="M66,78 a12,12 0 1,0 24,0 a12,12 0 1,0 -24,0 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M64.56,78 a13.44,13.44 0 1,0 26.88,0 a13.44,13.44 0 1,0 -26.88,0 Z" />
     </group>
 </vector>

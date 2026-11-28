@@ -1,6 +1,7 @@
 // Settings › Backup: everything to one .minotes file and back, notes as Markdown files, Markdown and text files in.
 package com.jlees.minotes.ui.settings
 
+import com.jlees.minotes.notes.counted
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -72,7 +73,7 @@ private fun RestoreItem(vm: NotesViewModel) {
                     val n = b.notes.size
                     // its Keep Deleted Notes can be shorter than yours: then older deleted notes go, and it says so
                     val gone = vm.expiringSentence(b.settings.keepDeleted, b.notes)
-                    vm.ask = Ask.Alert("Restore Backup?", "This replaces your settings and adds ${if (n == 1) "1 note" else "$n notes"}. ${gone ?: "Notes you already have stay as they are."}", "Restore", destructive = gone != null) { vm.restore(b) }
+                    vm.ask = Ask.Alert("Restore Backup?", "This replaces your settings and adds ${counted(n, "note")}. ${gone ?: "Notes you already have stay as they are."}", "Restore", destructive = gone != null) { vm.restore(b) }
                 }
                 .onFailure { e -> vm.ask = Ask.Alert((e as? ImportError)?.title ?: "Couldn't Import", (e as? ImportError)?.message ?: "This file couldn't be read.") }
         }
@@ -86,7 +87,7 @@ private fun MarkdownExportItem(vm: NotesViewModel) {
     val scope = rememberCoroutineScope()
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val notes = vm.notes.notes.filter { it.deletedAt == null }; val folders = vm.notes.folders
+        val notes = vm.notes.live; val folders = vm.notes.folders
         scope.launch {
             val err = withContext(Dispatchers.IO) { runCatching { DataTransfer.exportMarkdown(ctx, uri, notes, folders) }.exceptionOrNull() }
             Notices.show(if (err == null) "Exported" else "Couldn't save the file", done = err == null)

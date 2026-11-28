@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { getAssetPath } from "@/lib/asset";
+import { MORE_APPS } from "@/lib/apps";
 
 
 const GITHUB_URL = "https://github.com/mi-app-hub/mi-notes";
@@ -22,6 +23,13 @@ export function Footer() {
         </div>
         <p className="text-sm text-on-surface-variant/80 font-medium">© 2026 mi. Open Source Project</p>
       </div>
+      {/* the rest of the family, on every page (mi-brand §10 More mi. Apps) */}
+      <nav aria-label="More mi. Apps" className="max-w-6xl mx-auto px-6 mt-10 flex flex-wrap justify-center items-center gap-x-6 gap-y-3 text-sm font-semibold text-on-surface-variant">
+        <span className="opacity-80">More mi. Apps</span>
+        {MORE_APPS.map((a) => (
+          <a key={a.name} href={a.site} className="hover:text-primary transition-colors">{a.name}</a>
+        ))}
+      </nav>
     </footer>
   );
 }
