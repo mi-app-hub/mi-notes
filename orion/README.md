@@ -30,6 +30,6 @@ mi. Notes is a notes app that stays out of your way. Your notes sit in folders o
 • Folders, pins and colours; hold a note to drag it where you want it.
 • Undo after every delete, and Recently Deleted for 30 days.
 • One-file backups and Markdown export, so your notes go wherever you do.
-• Material 3 Expressive design, coloured by your wallpaper or your choice of accent.
+• Material 3 Expressive design, coloured by your wallpaper or your choice of accent, with a light or dark app icon.
 
 No accounts, no tracking.
