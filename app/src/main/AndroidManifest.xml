@@ -48,14 +48,15 @@
 
         <!-- the launcher's way in: hands straight on to MainActivity in mi. Notes' own task (AppIcon.kt). In a task of
              its own, gone at once, so switching the app icon (which removes the task its alias opened) closes nothing.
-             It wears the splash theme: Android draws the splash for the screen the launcher opens, so this is the one -->
+             Never drawn (NoDisplay): with a visible theme Android shows its task, then animates across to MainActivity's,
+             and the app seems to open twice. The splash is MainActivity's -->
         <activity
             android:name=".LaunchActivity"
             android:exported="false"
             android:taskAffinity=""
             android:excludeFromRecents="true"
             android:noHistory="true"
-            android:theme="@style/Theme.Mi.Splash" />
+            android:theme="@android:style/Theme.NoDisplay" />
         <!-- mi. Notes on the home screen: one entry per app icon look, the one picked turned on (Look & Feel › App Icon,
              AppIcon.kt); both open LaunchActivity -->
         <activity-alias
