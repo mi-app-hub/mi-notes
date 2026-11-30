@@ -18,8 +18,8 @@ android {
         applicationId = "com.jlees.minotes"
         minSdk = 26
         targetSdk = 36
-        versionCode = 111
-        versionName = "1.1.1"
+        versionCode = 112
+        versionName = "1.1.2"
     }
 
     signingConfigs {

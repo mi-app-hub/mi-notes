@@ -40,7 +40,7 @@ fun backupSection(vm: NotesViewModel) = SettingsSection("data", "Backup & Reset"
 
 @Composable
 private fun WipeItem(vm: NotesViewModel) {
-    val activity = LocalContext.current as android.app.Activity
+    val activity = androidx.activity.compose.LocalActivity.current ?: return // the Activity itself, never a cast that can fail
     Item("delete", "Wipe All Data", "Delete every note, folder, picture and setting", danger = true, onClick = {
         vm.ask = Ask.Alert("Wipe mi. Notes?", "Every note, folder, picture and setting will be deleted for good, and mi. Notes will start again as if just installed. This can't be undone.", "Wipe App", destructive = true) { vm.wipeAll(activity) }
     })

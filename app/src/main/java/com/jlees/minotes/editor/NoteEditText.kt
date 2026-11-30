@@ -132,30 +132,39 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
             override fun afterTextChanged(e: Editable) {
                 if (busy) { typingNow = false; return }
                 busy = true
-                try {
-                    // the editor's own last line break back first: Select all and delete takes it too, and the empty line
-                    // must exist for its list or block to be found and taken off below
-                    keepTrailingLine()
-                    if (clearedAt in 0 until e.length && paragraphStart(e, clearedAt) == clearedAt && paragraphEnd(e, clearedAt) == clearedAt) {
-                        setPara(e, clearedAt, ListKind.NONE, 0); setBlock(e, clearedAt, clearedAt, null)
-                    }
-                    if (newlineAt >= 0 && endListOnEmptyEnter(e, newlineAt)) setSelection(newlineAt.coerceAtMost(e.length))
-                    else if (insertAt >= 0 && pending.isNotEmpty()) pending.forEach { (k, v) -> applyInline(e, insertAt, (insertAt + insertLen).coerceAtMost(e.length), k, v) }
-                    if (insertAt >= 0 && insertLen > 0) {
-                        val n = e.length
-                        val end = separateFromObjects(e, insertAt, (insertAt + insertLen).coerceAtMost(n))
-                        if (e.length != n) setSelection(end.coerceAtMost(e.length))
-                    }
-                    keepTrailingLine() // again, after the edits above; the last paragraph's format covers that line break
-                    normalizeParagraphs(e)
-                    fixTitle(e)
-                    refreshDone(e, fadedInk)
+                try { tidyAfterTyping(e) } catch (x: RuntimeException) {
+                    // a tidy-up (lists, the title's style, paragraph formats) that goes wrong leaves the text as typed: the
+                    // note is never lost to a crash while writing. The trailing line is put back, as everything relies on it
+                    android.util.Log.w("NoteEditText", "tidy-up after typing failed", x)
+                    runCatching { keepTrailingLine() }
                 } finally { busy = false; newlineAt = -1; clearedAt = -1; insertAt = -1; typingNow = false }
                 changed(typing = true)
                 keepCursorInView()
             }
         })
         ready = true
+    }
+
+    /** After typing: the trailing line, lists ended by Enter, styles picked for the next letters, objects kept on their own
+     *  lines, then paragraph formats, the title's style and ticked items. */
+    private fun tidyAfterTyping(e: Editable) {
+        // the editor's own last line break back first: Select all and delete takes it too, and the empty line
+        // must exist for its list or block to be found and taken off below
+        keepTrailingLine()
+        if (clearedAt in 0 until e.length && paragraphStart(e, clearedAt) == clearedAt && paragraphEnd(e, clearedAt) == clearedAt) {
+            setPara(e, clearedAt, ListKind.NONE, 0); setBlock(e, clearedAt, clearedAt, null)
+        }
+        if (newlineAt >= 0 && endListOnEmptyEnter(e, newlineAt)) setSelection(newlineAt.coerceAtMost(e.length))
+        else if (insertAt >= 0 && pending.isNotEmpty()) pending.forEach { (k, v) -> applyInline(e, insertAt, (insertAt + insertLen).coerceAtMost(e.length), k, v) }
+        if (insertAt >= 0 && insertLen > 0) {
+            val n = e.length
+            val end = separateFromObjects(e, insertAt, (insertAt + insertLen).coerceAtMost(n))
+            if (e.length != n) setSelection(end.coerceAtMost(e.length))
+        }
+        keepTrailingLine() // again, after the edits above; the last paragraph's format covers that line break
+        normalizeParagraphs(e)
+        fixTitle(e)
+        refreshDone(e, fadedInk)
     }
 
     // ---- the title: with one, the note is one text and the title is simply its first line (blank when that line is),
@@ -168,21 +177,24 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
     /**
      * The cursor: a [widthPx] bar in [color], as tall as its line, except on the title's last line, whose height includes
      * the room below the title (TitleSpan): there it stops at the text instead of hanging down into that room.
+     * It's Android's own cursor drawable (a GradientDrawable, as the theme's is), only clipped while it draws: some phones'
+     * text editing (Samsung's) treats the cursor as one, copies it or resizes it, and a drawable of our own broke there.
+     * A copy is a plain GradientDrawable: the full line's height, never a crash.
      */
     @androidx.annotation.RequiresApi(29)
     fun setCursor(color: Int, widthPx: Int) {
-        textCursorDrawable = object : Drawable() {
-            private val paint = android.graphics.Paint().apply { this.color = color }
+        textCursorDrawable = object : android.graphics.drawable.GradientDrawable() {
+            init { setColor(color); setSize(widthPx, 1) }
             override fun draw(canvas: android.graphics.Canvas) {
                 val b = bounds; val l = layout
                 // the bounds are the cursor's line in the layout's coordinates
                 val trim = if (titled && l != null && l.getLineForVertical(b.centerY()) == l.getLineForOffset(titleEnd().coerceAtLeast(0))) titleGap else 0
-                canvas.drawRect(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), (b.bottom - trim).toFloat(), paint)
+                if (trim == 0) return super.draw(canvas)
+                val saved = canvas.save()
+                canvas.clipRect(b.left, b.top, b.right, b.bottom - trim)
+                super.draw(canvas)
+                canvas.restoreToCount(saved)
             }
-            override fun getIntrinsicWidth() = widthPx
-            override fun setAlpha(alpha: Int) { paint.alpha = alpha }
-            override fun setColorFilter(filter: android.graphics.ColorFilter?) { paint.colorFilter = filter }
-            @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
         }
     }
     /** The title as last handed to [onChange]: a title changed from outside (⋮ › Rename) differs from it. */
@@ -378,13 +390,18 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
 
     // ---- typing details
 
+    private var clampPending = false
     override fun onSelectionChanged(selStart: Int, selEnd: Int) {
         super.onSelectionChanged(selStart, selEnd)
         if (!ready) return
         if (isFocused) keepCursorInView() // typing moves the cursor: it stays where it can be seen
         // the editor's own last line break (RichCodec) isn't the note's: the cursor never goes past it
         val last = length() - 1
-        if (!busy && last >= 0 && (selStart > last || selEnd > last)) { main.post { if (length() > 0) setSelection(minOf(selectionStart, length() - 1).coerceAtLeast(0), minOf(selectionEnd, length() - 1).coerceAtLeast(0)) }; return }
+        if (!busy && last >= 0 && (selStart > last || selEnd > last)) {
+            // moved back once Android is done; one at a time, so nothing can keep moving it back and forth
+            if (!clampPending) { clampPending = true; main.post { clampPending = false; if (length() > 0) setSelection(minOf(selectionStart, length() - 1).coerceAtLeast(0), minOf(selectionEnd, length() - 1).coerceAtLeast(0)) } }
+            return
+        }
         if (holdSelection && !busy && !typingNow) {
             // a collapse from outside (the toolbar closing): put the held selection back once Android is done with it
             if (selStart == selEnd) {
@@ -411,9 +428,18 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
         val ic = super.onCreateInputConnection(outAttrs) ?: return null
+        // the editor's own last line break (RichCodec) isn't the note's: a keyboard's cursor, the word it's typing and
+        // what it deletes stop before it. Some keyboards (Samsung's) put the cursor at the very end; moved back afterwards,
+        // the keyboard and the editor could take turns moving it, and the keyboard then acted on places that had changed
+        fun last() = (length() - 1).coerceAtLeast(0)
         return object : InputConnectionWrapper(ic, true) {
-            override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean =
-                if (beforeLength == 1 && afterLength == 0 && takeMarkerOff()) true else super.deleteSurroundingText(beforeLength, afterLength)
+            override fun setSelection(start: Int, end: Int) = super.setSelection(start.coerceIn(0, last()), end.coerceIn(0, last()))
+            override fun setComposingRegion(start: Int, end: Int) = super.setComposingRegion(start.coerceIn(0, last()), end.coerceIn(0, last()))
+            override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+                if (beforeLength == 1 && afterLength == 0 && takeMarkerOff()) return true
+                val room = (last() - maxOf(selectionEnd, 0)).coerceAtLeast(0)
+                return super.deleteSurroundingText(beforeLength, afterLength.coerceAtMost(room))
+            }
             override fun sendKeyEvent(event: KeyEvent): Boolean =
                 if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_DEL && takeMarkerOff()) true else super.sendKeyEvent(event)
         }

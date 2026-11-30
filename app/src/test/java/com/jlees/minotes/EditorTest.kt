@@ -99,6 +99,36 @@ class EditorTest {
         assertEquals(listOf(Triple(0, 5, "700")), rt.spans.map { Triple(it.start, it.end, it.value) })
     }
 
+    // A keyboard that pushes harder than Gboard (Samsung's): it puts the cursor at the very end, types its word over the
+    // hidden last line break and deletes past it. The editor keeps all of that before the line break, at once.
+    private fun NoteEditText.keyboard() = onCreateInputConnection(android.view.inputmethod.EditorInfo())!!
+
+    @Test fun aKeyboardCantPutTheCursorOnTheHiddenLastLine() {
+        val e = titled("Title", RichText(""))
+        e.requestFocus()
+        val ic = e.keyboard()
+        ic.setSelection(e.length(), e.length()) // the very end, past the editor's own line break
+        assertEquals(e.length() - 1, e.selectionStart) // straight away: nothing to move back later, nothing to fight over
+        ic.setComposingRegion(e.length() - 1, e.length())
+        ic.setComposingText("Body", 1)
+        ic.finishComposingText()
+        ShadowLooper.idleMainLooper()
+        assertEquals("Title\nBody\n", e.text.toString()) // one hidden line break, still last
+        assertEquals("Body", e.body().text)
+    }
+
+    @Test fun aKeyboardDeletingForwardAtTheEndKeepsTheHiddenLine() {
+        val e = titled("Title", RichText("Body"))
+        e.requestFocus()
+        val ic = e.keyboard()
+        ic.setSelection(e.length() - 1, e.length() - 1)
+        ic.deleteSurroundingText(0, 5)
+        ShadowLooper.idleMainLooper()
+        assertEquals("Title\nBody\n", e.text.toString())
+        ic.commitText("!", 1)
+        assertEquals("Body!", e.body().text)
+    }
+
     @Test fun aHeldSelectionGrowsWhenItsHandleIsDragged() {
         val e = editor(RichText("hello world"))
         e.requestFocus()
