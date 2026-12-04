@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>mi. Notes</title>
+  <link rel="icon" href="../icon.png">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="style.css">
+  <!-- Google's sign-in (Google Identity Services): only used once you choose Sign in with Google -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <!-- before signing in -->
+  <section id="welcome" class="welcome" hidden>
+    <img src="../icon.png" alt="" class="welcome-icon">
+    <h1>mi. Notes</h1>
+    <p>See and edit the notes you sync from mi. Notes, on any computer.</p>
+    <button id="signin" class="filled">Sign in with Google</button>
+    <p class="fine">Your notes are read from and saved to your own Google Drive, in a hidden folder only mi. Notes can open. Nothing else is sent anywhere.
+      Turn on Sync with Google Drive in mi. Notes first: Settings › Backup &amp; Reset.</p>
+    <p id="setup" class="warn" hidden>This page isn't set up yet: it needs its Google sign-in client (web/config.js).</p>
+  </section>
+
+  <!-- your notes: folders down the side, the notes as a list of documents -->
+  <section id="home" class="home" hidden>
+    <aside class="side">
+      <div class="brand">mi.<span>Notes</span></div>
+      <button id="new" class="new"><span data-icon="add"></span>New Note</button>
+      <nav id="folders" class="folders" aria-label="Folders"></nav>
+      <div class="side-foot">
+        <button id="syncbtn" class="foot-row" title="Sync with Google Drive"><span data-icon="sync"></span><span id="synced">Synced</span></button>
+        <button id="signout" class="foot-row"><span data-icon="logout"></span>Sign Out</button>
+      </div>
+    </aside>
+    <main class="docs">
+      <header class="docs-head">
+        <div>
+          <h1 id="place">All Notes</h1>
+          <p id="count" class="count"></p>
+        </div>
+        <div class="views" role="group" aria-label="Show notes as">
+          <button data-view="list" data-icon="list" aria-label="List" title="List"></button>
+          <button data-view="grid" data-icon="grid_view" aria-label="Grid" title="Grid"></button>
+        </div>
+        <label class="searchbox"><span data-icon="search"></span><input id="search" type="search" placeholder="Search notes" autocomplete="off"></label>
+      </header>
+      <div id="list" class="list"></div>
+    </main>
+  </section>
+
+  <!-- a note, as a document: a bar with where it is and how saving is going, the page, and the tool Pill -->
+  <section id="note" class="note" hidden>
+    <header class="docbar">
+      <button id="back" class="icon" aria-label="Close the note (saves it)" title="Close (saves the note)" data-icon="arrow_back"></button>
+      <div class="docbar-text">
+        <span id="crumb" class="crumb"></span>
+        <span id="meta" class="meta"></span>
+      </div>
+      <span id="state" class="state"></span>
+      <button id="notemenubtn" class="icon" aria-label="Note options" title="Note options" data-icon="more_vert"></button>
+    </header>
+    <div class="canvas">
+      <article id="page" class="paper">
+        <div id="editor"></div>
+      </article>
+    </div>
+    <input id="pickpictures" type="file" accept="image/*" multiple hidden>
+    <input id="pickpdfs" type="file" accept="application/pdf" multiple hidden>
+    <div class="toolbar">
+      <div class="pill tools" id="tools">
+        <button class="tool" data-tool="format" aria-label="Text format" title="Text format" data-icon="text_format"></button>
+        <button class="tool" data-tool="bold" aria-label="Bold" title="Bold" data-icon="format_bold"></button>
+        <button class="tool" data-tool="check" aria-label="Checklist" title="Checklist" data-icon="checklist"></button>
+        <button class="tool" data-tool="bullet" aria-label="Bulleted list" title="Bulleted list" data-icon="format_list_bulleted"></button>
+        <button class="tool" data-tool="number" aria-label="Numbered list" title="Numbered list" data-icon="format_list_numbered"></button>
+        <button class="tool" data-tool="insert" aria-label="Insert" title="Insert" data-icon="add"></button>
+      </div>
+    </div>
+    <div id="panel" class="panel" hidden></div>
+  </section>
+
+  <div id="lightbox" class="lightbox" hidden><img alt=""><button class="icon close" aria-label="Close" title="Close" data-icon="close"></button></div>
+  <div id="menu" class="menu" hidden></div>
+  <div id="scrim" class="scrim" hidden></div>
+  <div id="notice" class="notice" hidden><span id="notice-text"></span><button id="notice-action" class="text-button" hidden></button></div>
+</body>
+</html>

@@ -155,8 +155,8 @@ class EditorTest {
         val back = com.jlees.minotes.data.json.decodeFromString(RichText.serializer(), com.jlees.minotes.data.json.encodeToString(RichText.serializer(), rt))
         val again = RichCodec.toRich(editor(back).text)
         assertEquals(size.value, again.spans.single { it.type == SpanType.SIZE }.value)
-        // and Markdown gets a heading for it (1.35×: a level-3 heading)
-        assertEquals("### Hello", com.jlees.minotes.notes.toMarkdown(rt).trim())
+        // and Markdown keeps the exact size (only the Aa panel's text styles become headings)
+        assertEquals("<span style=\"font-size:1.353em\">Hello</span>", com.jlees.minotes.notes.toMarkdown(rt).trim())
     }
 
     @Test fun dividersAndBlocksSurviveReopening() {
@@ -496,5 +496,25 @@ class EditorTest {
         e.onTouchEvent(ev(android.view.MotionEvent.ACTION_MOVE, 200f, 50))
         e.onTouchEvent(ev(android.view.MotionEvent.ACTION_UP, 200f, 80))
         assertEquals(false, e.isFocused) // a scroll: no focus, so no keyboard
+    }
+
+    @Test fun anAttachmentTakenOutComesBackWhereItWasEvenAfterTyping() {
+        val e = editor(RichText("before\n\uFFFC\nafter", listOf(Span(7, 8, SpanType.ATTACHMENT, "abc.jpg", name = "map.jpg"))))
+        val at = e.removeAttachment("abc.jpg")
+        assertEquals(7, at)
+        assertEquals("before\nafter", saved().text)
+        e.setSelection(e.length() - 1); e.text.insert(e.length() - 1, "!") // typing after, before Undo
+        e.putBackAttachment(at, com.jlees.minotes.notes.Attachment("abc.jpg", "map.jpg"))
+        val back = saved()
+        assertEquals("before\n\uFFFC\nafter!", back.text)
+        assertEquals("abc.jpg", back.spans.single { it.type == SpanType.ATTACHMENT }.value) // and the typing stays
+    }
+
+    @Test fun tagsInANoteTakeTheThemesColourWhenItArrives() {
+        // the note loads first (tags in the default colour), then the theme's accent comes: tags already there take it
+        val e = editor(RichText("buy milk #home"))
+        e.tagInk = 0xFFFFCC00.toInt()
+        val tags = e.text.getSpans(0, e.length(), com.jlees.minotes.editor.TagSpan::class.java)
+        assertEquals(listOf(0xFFFFCC00.toInt()), tags.map { it.ink })
     }
 }

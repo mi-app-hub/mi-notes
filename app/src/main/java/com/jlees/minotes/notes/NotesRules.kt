@@ -9,14 +9,15 @@ const val TRASH_DAYS = 30
 private const val DAY_MS = 86_400_000L
 
 /**
- * The home page's notes: live notes in [folder] (null: all), matching [query] in title or text, pinned first, then in
- * [sort] order. [notes] is in manual order (the order they were dragged into).
+ * The home page's notes: live notes in [folder] (null: all), matching [query] in title or text (a locked note: its title
+ * only) and [filter], pinned first, then in [sort] order. [notes] is in manual order (the order they were dragged into).
  */
-fun visibleNotes(notes: List<Note>, folder: String?, query: String, sort: SortOrder): List<Note> {
+fun visibleNotes(notes: List<Note>, folder: String?, query: String, sort: SortOrder, filter: SearchFilter = SearchFilter(), now: Long = System.currentTimeMillis()): List<Note> {
     val q = query.trim()
     val shown = notes.filter { n ->
         n.deletedAt == null && (folder == null || n.folder == folder) &&
-            (q.isEmpty() || n.title.contains(q, ignoreCase = true) || n.body.plain.contains(q, ignoreCase = true))
+            (q.isEmpty() || n.title.contains(q, ignoreCase = true) || (!n.locked && n.body.plain.contains(q, ignoreCase = true))) &&
+            filter.matches(n, now)
     }
     val sorted = when (sort) {
         SortOrder.MANUAL -> shown
@@ -26,6 +27,64 @@ fun visibleNotes(notes: List<Note>, folder: String?, query: String, sort: SortOr
     }
     return sorted.filter { it.pinned } + sorted.filterNot { it.pinned }
 }
+
+/** When [r] rings next, at [now] or after (null: it rang once, and that's passed). Repeats keep their time of day and date. */
+fun nextTime(r: Reminder, now: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Long? {
+    if (r.at >= now) return r.at
+    if (r.repeat == Repeat.NONE) return null
+    val start = java.time.Instant.ofEpochMilli(r.at).atZone(zone)
+    fun nth(k: Long): java.time.ZonedDateTime = when (r.repeat) {
+        Repeat.DAILY -> start.plusDays(k); Repeat.WEEKLY -> start.plusWeeks(k)
+        Repeat.MONTHLY -> start.plusMonths(k); Repeat.YEARLY -> start.plusYears(k); Repeat.NONE -> start
+    }
+    // jump near (by the longest a step can be, so it never jumps past one), then step on: each counted from the first,
+    // so the 31st stays the 31st in months that have one
+    val longest = when (r.repeat) { Repeat.DAILY -> 25L; Repeat.WEEKLY -> 7 * 24 + 1L; Repeat.MONTHLY -> 31 * 24 + 1L; else -> 366 * 24 + 1L } * 3_600_000L
+    var k = maxOf(0L, (now - r.at) / longest)
+    while (nth(k).toInstant().toEpochMilli() < now) k++
+    return nth(k).toInstant().toEpochMilli()
+}
+
+/** What search can narrow notes to, besides its words: tags (all of them), when last edited, and what's in them. */
+data class SearchFilter(val tags: Set<String> = emptySet(), val within: Within? = null, val has: Set<Has> = emptySet()) {
+    val isEmpty get() = tags.isEmpty() && within == null && has.isEmpty()
+    fun matches(n: Note, now: Long): Boolean =
+        (tags.isEmpty() || tagsOf(n).containsAll(tags)) &&
+            (within == null || now - n.edited < within.days * DAY_MS) &&
+            has.all { h ->
+                when (h) {
+                    Has.PICTURES -> n.attachments.any { !it.isPdf }
+                    Has.PDFS -> n.attachments.any { it.isPdf }
+                    Has.REMINDER -> n.reminder?.let { nextTime(it, now) } != null // (one that's rung, and won't again, isn't one)
+                    Has.CHECKLIST -> checklistProgress(n.body) != null
+                }
+            }
+}
+
+enum class Within(val label: String, val days: Int) { TODAY("Today", 1), WEEK("Past Week", 7), MONTH("Past Month", 30), YEAR("Past Year", 365) }
+enum class Has(val label: String) { PICTURES("Pictures"), PDFS("PDFs"), REMINDER("Reminders"), CHECKLIST("Checklists") }
+
+/**
+ * A #tag, as Obsidian and Bear write them (Markdown itself has none): # then letters, digits, _, - or / (a nested tag,
+ * "#work/meetings"), with at least one that isn't a digit ("#2026goals" is a tag, "#1" isn't); not a heading's "# ",
+ * not escaped ("\#"), not inside a word or a web address ("a#b", "/#top"). Anywhere in a note, its title included;
+ * matched without case.
+ */
+val TAG = Regex("(?<![\\p{L}\\p{N}_#/&\\\\])#((?=[\\p{L}\\p{N}_/-]*[\\p{L}_/-])[\\p{L}\\p{N}_/-]+)")
+
+/** A note's tags, lowercased. A locked note's text isn't read for them (only its title). */
+fun tagsOf(n: Note): Set<String> {
+    val title = TAG.findAll(n.title).map { it.groupValues[1].lowercase() }
+    if (n.locked) return title.toSet()
+    // not inside code (a code block, or code in a line: "#include", "#fff" aren't tags, as in Obsidian)
+    val code = n.body.spans.filter { (it.type == SpanType.BLOCK && it.value == BlockKinds.CODE) || (it.type == SpanType.FONT && it.value == "mono") }
+    val body = TAG.findAll(n.body.text).filter { m -> code.none { m.range.first >= it.start && m.range.first < it.end } }.map { it.groupValues[1].lowercase() }
+    return (title + body).toSet()
+}
+
+/** Every tag in the live notes, the most used first (then A to Z). */
+fun allTags(notes: List<Note>): List<String> = notes.filter { it.deletedAt == null }.flatMap { tagsOf(it) }
+    .groupingBy { it }.eachCount().entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).map { it.key }
 
 /** The notes in Recently Deleted, newest deletion first. */
 fun trashed(notes: List<Note>) = notes.filter { it.deletedAt != null }.sortedByDescending { it.deletedAt }
@@ -59,14 +118,14 @@ fun cardTitle(n: Note): String? = n.title.trim().ifEmpty { if (n.body.plain.isBl
  * indented two spaces a level.
  */
 fun previewLines(n: Note, maxLines: Int): List<String> =
-    markedLines(n.body).filter { it.isNotBlank() }.take(maxLines)
+    if (n.locked) listOf("Locked") else markedLines(n.body).filter { it.isNotBlank() }.take(maxLines)
 
-/** Every paragraph of [rt] as a line of text, list markers written out, pictures left out. */
+/** Every paragraph of [rt] as a line of text, list markers written out, dividers left out. */
 fun markedLines(rt: RichText): List<String> {
     val text = rt.text
     var numbers = IntArray(8)
     return paragraphs(text).map { (s, e) ->
-        val line = text.substring(s, e).replace(IMAGE_CHAR.toString(), "").trimEnd()
+        val line = text.substring(s, e).replace(OBJECT_CHAR.toString(), "").trimEnd()
         val para = rt.spans.firstOrNull { it.type == SpanType.PARA && it.start <= s && it.end >= s }
         val kind = ListKind.of(para?.value)
         val level = (para?.level ?: 0).coerceIn(0, 7)
@@ -97,7 +156,7 @@ fun paragraphs(text: String): List<Pair<Int, Int>> {
 }
 
 /** Words and characters in a note, for its info. */
-fun wordCount(text: String) = WORD.findAll(text.replace(IMAGE_CHAR, ' ')).count()
+fun wordCount(text: String) = WORD.findAll(text.replace(OBJECT_CHAR, ' ')).count()
 private val WORD = Regex("\\S+")
 
 /** A note as plain text, for sharing and copying: its title, then its text with list markers written out. */
@@ -119,6 +178,8 @@ sealed interface Incoming {
     data class New(val title: String, val text: String) : Incoming
     /** `minotes://append?title=…&text=…`: [text] added to the end of the note titled [title] (a new note when there's none). */
     data class Append(val title: String, val text: String) : Incoming
+    /** A reminder's notification tapped: its note opens. */
+    data class Open(val id: String) : Incoming
 }
 
 /** The app icon shortcut's action (MainActivity). */

@@ -20,6 +20,12 @@ const PROJECT_STRUCTURE = `
 │       │   ├── editor/              # Rich text editor: spans, RichCodec, Formatting, NoteEditText, the Pill & Aa panel
 │       │   ├── home/                # Home page, note cards (tap / hold / drag), the home Pill
 │       │   ├── trash/               # Recently Deleted
+│       │   ├── attach/              # Pictures and PDFs in notes: files, thumbnails, the viewer
+│       │   ├── remind/              # Reminders: alarms, notifications, Remind Me
+│       │   ├── lock/                # App Lock and locked notes (Android's own prompt)
+│       │   ├── history/             # Version History
+│       │   ├── sync/                # Sync with Google Drive (off unless turned on), mi.'s hidden folder only
+│       │   ├── scan/                # Scanning text from a photo or a picture, on the phone
 │       │   ├── onboarding/          # The hands-on gesture walkthrough
 │       │   ├── update/              # GitHub release checks and installs, What's New
 │       │   ├── data/ logic/         # Settings, JSON storage, backups; accent colours, feedback links

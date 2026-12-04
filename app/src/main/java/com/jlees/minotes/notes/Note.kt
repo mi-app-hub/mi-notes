@@ -6,8 +6,8 @@ package com.jlees.minotes.notes
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** The character that stands in the text for an image (Unicode's object replacement character). */
-const val IMAGE_CHAR = '￼'
+/** The character that stands in the text for a divider or an attachment, on a line of its own (Unicode's object replacement character). */
+const val OBJECT_CHAR = '￼'
 
 /** A note's colour (its card and its page). NONE follows the theme. */
 @Serializable enum class NoteColor(val label: String, val argb: Long) {
@@ -42,9 +42,9 @@ const val IMAGE_CHAR = '￼'
     @SerialName("para") PARA,
     /** A paragraph's alignment: "center" or "end". */
     @SerialName("align") ALIGN,
-    /** An image: its file name in the note's images (value) and [Span.width], on one [IMAGE_CHAR]. */
-    @SerialName("image") IMAGE,
-    /** A dividing line across the page, on one [IMAGE_CHAR] of its own line. */
+    /** A picture or PDF in the text, on one [OBJECT_CHAR] of its own line: its file in attachments/ (value) and what it was called ([Span.name]). */
+    @SerialName("attachment") ATTACHMENT,
+    /** A dividing line across the page, on one [OBJECT_CHAR] of its own line. */
     @SerialName("divider") DIVIDER,
     /** A paragraph set apart: "quote", "code" or "callout" (see [BlockKinds]). */
     @SerialName("block") BLOCK,
@@ -73,15 +73,16 @@ data class Span(
     val value: String = "",
     val level: Int = 0,
     val checked: Boolean = false,
-    /** An image's width in percent of the page; 0 is the full width. */
-    val width: Int = 0,
+    /** An attachment's name, as it was called when attached. */
+    val name: String = "",
 )
 
 @Serializable
 data class RichText(val text: String = "", val spans: List<Span> = emptyList()) {
-    /** The text without placeholders (pictures, dividers), for search, previews and sharing as text. */
-    val plain: String get() = text.replace(IMAGE_CHAR.toString(), "")
-    val images: List<String> get() = spans.filter { it.type == SpanType.IMAGE }.map { it.value }
+    /** The text without the placeholders of dividers and attachments, for search, previews and sharing as text. */
+    val plain: String get() = text.replace(OBJECT_CHAR.toString(), "")
+    /** The pictures and PDFs in the text, in order. */
+    val attachments: List<Attachment> get() = spans.filter { it.type == SpanType.ATTACHMENT }.sortedBy { it.start }.map { Attachment(it.value, it.name) }
 }
 
 @Serializable
@@ -97,8 +98,29 @@ data class Note(
     val edited: Long = 0,
     /** When it went to Recently Deleted; null while it's a live note. */
     val deletedAt: Long? = null,
+    /** When to remind about it (remind/), or null. */
+    val reminder: Reminder? = null,
+    /** Opening it needs a fingerprint or the phone's PIN (lock/), and it never leaves the phone: not synced. */
+    val locked: Boolean = false,
 ) {
     val isEmpty: Boolean get() = title.isBlank() && body.text.isBlank()
+    /** The pictures and PDFs in its text (files in attachments/, attach/Attachments.kt). */
+    val attachments: List<Attachment> get() = body.attachments
+}
+
+/** A file attached to a note: [file] its name in attachments/ (an id and an extension), [name] what it was called. */
+@Serializable
+data class Attachment(val file: String, val name: String = "") {
+    val isPdf: Boolean get() = file.endsWith(".pdf", ignoreCase = true)
+}
+
+/** A reminder: first at [at] (ms), then again every [repeat]. */
+@Serializable
+data class Reminder(val at: Long, val repeat: Repeat = Repeat.NONE)
+
+@Serializable enum class Repeat(val label: String) {
+    @SerialName("none") NONE("Doesn't Repeat"), @SerialName("daily") DAILY("Every Day"), @SerialName("weekly") WEEKLY("Every Week"),
+    @SerialName("monthly") MONTHLY("Every Month"), @SerialName("yearly") YEARLY("Every Year"),
 }
 
 @Serializable

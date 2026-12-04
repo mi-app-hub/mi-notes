@@ -5,12 +5,7 @@ package com.jlees.minotes.scan
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.ImageDecoder
-import android.graphics.Matrix
 import android.graphics.Rect
-import android.media.ExifInterface
-import android.os.Build
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,7 +44,7 @@ import kotlin.coroutines.resumeWithException
  * surely, is kept. A clear picture (clearRead) is read once, saving the phone two passes.
  */
 suspend fun readText(ctx: Context, uri: Uri): RichText {
-    val picture = withContext(Dispatchers.IO) { decode(ctx, uri) }
+    val picture = withContext(Dispatchers.IO) { com.jlees.minotes.data.decodePicture(ctx, uri, MAX_SIDE) }
     val reader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     try {
         val passes = mutableListOf(read(reader, picture) to 1f) // each pass's text, and how much smaller its picture was
@@ -113,27 +108,6 @@ private fun straightened(lines: List<ScanLine>, t: Text): List<ScanLine> {
     return lines.map { l -> val dy = ((l.left + l.right) / 2f * slope).toInt(); l.copy(top = l.top - dy, bottom = l.bottom - dy) }
 }
 
-/** The picture upright (as its EXIF says), at most [MAX_SIDE] pixels a side (a phone photo is 4000 or more), in memory
- *  whose pixels can be read (for the marks). */
-private fun decode(ctx: Context, uri: Uri): Bitmap {
-    if (Build.VERSION.SDK_INT >= 28) return ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, uri)) { d, info, _ ->
-        d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-        val k = maxOf(info.size.width, info.size.height) / MAX_SIDE.toFloat()
-        if (k > 1) d.setTargetSize((info.size.width / k).toInt(), (info.size.height / k).toInt())
-    }
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    ctx.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, bounds) }
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2
-    val raw = ctx.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
-        ?: throw java.io.IOException("not a picture")
-    val turn = ctx.contentResolver.openInputStream(uri)?.use {
-        when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> 90; ExifInterface.ORIENTATION_ROTATE_180 -> 180; ExifInterface.ORIENTATION_ROTATE_270 -> 270; else -> 0
-        }
-    } ?: 0
-    return if (turn == 0) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(turn.toFloat()) }, true)
-}
 private const val MAX_SIDE = 2400 // as mi. Budget: plenty for text, and three passes stay quick
 
 /** A marker on its own at the start of a line ("•", "-", "[]", or one letter that may be a misread box: "D"): its

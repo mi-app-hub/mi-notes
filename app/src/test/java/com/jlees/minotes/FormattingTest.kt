@@ -122,7 +122,7 @@ class FormattingTest {
             Span(11, 14, SpanType.HIGHLIGHT, "#FFD43B"), Span(11, 12, SpanType.FONT, "serif"),
         ))
         val t = ed("")
-        RichCodec.load(t, rt, { _, _ -> null })
+        RichCodec.load(t, rt)
         assertEquals(rt.copy(spans = rt.spans.sortedWith(compareBy({ it.start }, { it.end }, { it.type }, { it.value }))), RichCodec.toRich(t))
     }
 
@@ -136,7 +136,7 @@ class FormattingTest {
     @Test fun editorTextEndsWithALineBreakTheNoteDoesNotHave() {
         val rt = RichText("milk\n", listOf(Span(0, 4, SpanType.PARA, "bullet"), Span(5, 5, SpanType.PARA, "bullet")))
         val t = ed("")
-        RichCodec.load(t, rt, { _, _ -> null })
+        RichCodec.load(t, rt)
         assertEquals("milk\n\n", t.toString())
         // the empty item at the end isn't the last line, so Android draws its bullet
         assertEquals(ListKind.BULLET, paraAt(t, 5)?.kind)
@@ -150,10 +150,10 @@ class FormattingTest {
         assertFalse(RichCodec.keepTrailingLine(t))
     }
 
-    @Test fun imageWidthRoundTrips() {
-        val rt = RichText("\uFFFC", listOf(Span(0, 1, SpanType.IMAGE, "a.jpg", width = 50)))
+    @Test fun anAttachmentInTheTextRoundTrips() {
+        val rt = RichText("before\n\uFFFC\nafter", listOf(Span(7, 8, SpanType.ATTACHMENT, "abc.jpg", name = "map.jpg")))
         val t = ed("")
-        RichCodec.load(t, rt, { _, _ -> android.graphics.drawable.ColorDrawable(0) })
+        RichCodec.load(t, rt)
         assertEquals(rt, RichCodec.toRich(t))
     }
 }

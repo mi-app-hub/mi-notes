@@ -39,7 +39,7 @@ fun SettingsView(vm: NotesViewModel) {
     val list = rememberLazyListState()
     LaunchedEffect(search) { list.scrollToItem(0) }
 
-    val groups = listOf(notesSection(vm), lookAndFeelSection(vm), gesturesSection(vm), trashSection(vm), backupSection(vm), aboutSection(vm))
+    val groups = listOf(notesSection(vm), lookAndFeelSection(vm), gesturesSection(vm), trashSection(vm), securitySection(vm), backupSection(vm), aboutSection(vm))
     // the main page's headings, each over its own block of sections (by id): a new section is added to one here. The
     // family's order (mi-brand §4a): the app's own heading first, then Appearance, Navigation, Saved, General
     val headings = listOf(
@@ -47,7 +47,7 @@ fun SettingsView(vm: NotesViewModel) {
         "Appearance" to listOf("look"),
         "Navigation" to listOf("gestures"),
         "Saved" to listOf("deleted"),
-        "General" to listOf("data", "about"),
+        "General" to listOf("security", "data", "about"),
     ).map { (title, ids) -> title to ids.mapNotNull { id -> groups.firstOrNull { it.id == id } } }.filter { it.second.isNotEmpty() }
 
     val q = search.trim().lowercase()
@@ -57,8 +57,10 @@ fun SettingsView(vm: NotesViewModel) {
             else placed.filter { it.row.label.lowercase().contains(q) || it.row.keywords.contains(q) || it.heading?.lowercase()?.contains(q) == true }
         hits.takeIf { it.isNotEmpty() }?.let { g to it }
     }
-    var openId by rememberSaveable { mutableStateOf<String?>(null) }
-    var found by remember { mutableStateOf<Pair<String?, String>?>(null) } // a search result opened: (heading, label)
+    // opened at a setting in particular (the home page's "Sync is off": Sync with Google Drive), lit up as a search
+    // result is; then as usual
+    var openId by rememberSaveable { mutableStateOf<String?>(vm.settingsStart.also { vm.settingsStart = null }) }
+    var found by remember { mutableStateOf(vm.settingsFind.also { vm.settingsFind = null }) } // a setting to show: (heading, label)
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     BackHandler(enabled = openId != null) { openId = null }
     val sheetBg = ui.cs.surfaceContainerLow

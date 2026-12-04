@@ -25,3 +25,9 @@ docs/src/app/theme.json
 
 # macOS
 .DS_Store
+
+# the web app: its Google sign-in client ID stays on this computer (config.example.js is the template), and its editor
+# is built at deploy (npm run build in web/)
+web/config.js
+web/node_modules/
+web/vendor/

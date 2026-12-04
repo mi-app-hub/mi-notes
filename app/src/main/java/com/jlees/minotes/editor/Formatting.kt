@@ -7,7 +7,7 @@ import android.text.Editable
 import android.text.Layout
 import android.text.SpannableStringBuilder
 import android.text.Spanned
-import com.jlees.minotes.notes.IMAGE_CHAR
+import com.jlees.minotes.notes.OBJECT_CHAR
 import com.jlees.minotes.notes.ListKind
 import com.jlees.minotes.notes.TextFont
 
@@ -231,8 +231,8 @@ fun normalizeParagraphs(t: Editable) {
  */
 fun separateFromObjects(t: Editable, a: Int, b: Int): Int {
     var end = b
-    if (end < t.length && t[end] == IMAGE_CHAR && end > 0 && t[end - 1] != '\n') t.insert(end, "\n")
-    if (a > 0 && a < t.length && t[a - 1] == IMAGE_CHAR && t[a] != '\n') { t.insert(a, "\n"); end++ }
+    if (end < t.length && t[end] == OBJECT_CHAR && end > 0 && t[end - 1] != '\n') t.insert(end, "\n")
+    if (a > 0 && a < t.length && t[a - 1] == OBJECT_CHAR && t[a] != '\n') { t.insert(a, "\n"); end++ }
     return end
 }
 
@@ -249,6 +249,15 @@ fun refreshDone(t: Editable, faded: Int) {
         if (d.faded != faded || !want.remove(t.getSpanStart(d) to t.getSpanEnd(d))) t.removeSpan(d)
     }
     for ((s, e) in want) t.setSpan(DoneSpan(faded), s, e, Spanned.SPAN_EXCLUSIVE_INCLUSIVE)
+}
+
+/** Shows each #tag in [ink] (TagSpan). Run after every change, as [refreshDone]: the ones already right stay. */
+fun refreshTags(t: Editable, ink: Int) {
+    val want = com.jlees.minotes.notes.TAG.findAll(t).map { it.range.first to it.range.last + 1 }.toHashSet()
+    for (d in t.getSpans(0, t.length, TagSpan::class.java)) {
+        if (d.ink != ink || !want.remove(t.getSpanStart(d) to t.getSpanEnd(d))) t.removeSpan(d)
+    }
+    for ((s, e) in want) t.setSpan(TagSpan(ink), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 }
 
 /**

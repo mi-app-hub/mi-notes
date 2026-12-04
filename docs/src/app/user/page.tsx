@@ -7,6 +7,12 @@ import { motion } from "framer-motion";
 import { DeviceMockup } from "@/components/device-mockup";
 import {
   ArrowUp,
+  Bell,
+  Cloud,
+  Filter,
+  Hash,
+  History,
+  Image as ImageIcon,
   Bold,
   BookOpen,
   CheckSquare,
@@ -136,7 +142,7 @@ export default function UserDocs() {
                     <GuideItem icon={<CheckSquare size={18} />} title="Checklist" desc="Turn the line into a checklist item." />
                     <GuideItem icon={<List size={18} />} title="Bullets" desc="Turn the line into a bulleted list." />
                     <GuideItem icon={<ListOrdered size={18} />} title="Numbers" desc="Turn the line into a numbered list." />
-                    <GuideItem icon={<Plus size={18} />} title="Insert" desc="Add a divider, quote, code block or callout, or scan text in. Closing it brings the keyboard back." />
+                    <GuideItem icon={<Plus size={18} />} title="Insert" desc="Add a divider, quote, code block or callout; Attach a picture or a PDF; or Scan text in. Closing it brings the keyboard back." />
                   </div>
                   <div className="p-4 rounded-xl border border-outline-variant bg-surface-container-high text-[10px] sm:text-xs text-on-surface-variant">
                     <p><strong>At the Top:</strong> the note&apos;s folder, when it was edited and how many words it has. The pin pins it; ⋮ puts the keyboard away and opens the same menu as holding the note on the home page.</p>
@@ -202,8 +208,11 @@ export default function UserDocs() {
                       <GuideItem icon={<Code2 size={18} />} title="Code" desc="Monospaced, on a tinted block, with no autocorrect or capital letters getting in the way." />
                       <GuideItem icon={<Info size={18} />} title="Callout" desc="A tinted note with an accent bar, for the line you mustn't miss." />
                     </div>
+                    <div id="attachments">
+                      <GuideItem icon={<ImageIcon size={18} />} title="Pictures and PDFs" desc="+ › Attach › Picture or PDF puts them in the note where the cursor is, each on a line of its own: a picture across the page, a PDF as a tile with its name. Tap one to see it: pinch to zoom a picture, scroll a PDF's pages, open it in another app, or remove it (Undo puts it back). Pictures are made small as they're added, so notes open quickly and backups stay small. A note's first picture shows on its card." />
+                    </div>
                     <div id="scan">
-                      <GuideItem icon={<ScanText size={18} />} title="Scan Text" desc="Scan with Camera takes a photo with your camera app; Scan from Files picks a picture. Its text goes in at the cursor, read on your phone: nothing is sent anywhere. Lists come in as the page has them, read from the marks themselves: boxes as a checklist (ticked ones ticked), dots and dashes as bullets, 1. and 2) as numbers, and indents as levels. A list with no marks at all comes in as bullets. Headings stay headings, two columns are read one after the other, and a table's rows come in as lines, their cells split by |. Shadows, a tilted photo and light writing on a dark board are fine. From the home page's ⋮ menu, a scan becomes a new note, its heading the title." />
+                      <GuideItem icon={<ScanText size={18} />} title="Scan Text" desc="+ › Scan › Camera takes a photo with your camera app; Files picks a picture. Its text goes in at the cursor, read on your phone: nothing is sent anywhere. Lists come in as the page has them, read from the marks themselves: boxes as a checklist (ticked ones ticked), dots and dashes as bullets, 1. and 2) as numbers, and indents as levels. A list with no marks at all comes in as bullets. Headings stay headings, two columns are read one after the other, and a table's rows come in as lines, their cells split by |. Shadows, a tilted photo and light writing on a dark board are fine. From the home page's ⋮ menu, a scan becomes a new note, its heading the title." />
                     </div>
                   </div>
                 </div>
@@ -235,6 +244,18 @@ export default function UserDocs() {
                       <GuideItem icon={<Palette size={18} />} title="Colour" desc="Give the note's card one of nine colours, or none." />
                       <GuideItem icon={<FileText size={18} />} title="Tools" desc="Markdown shares the note as a .md file; Export saves it as one; Duplicate makes a copy; Info shows when it was made and edited and how long it is. The copy button copies its text." />
                     </div>
+                    <div id="tags">
+                      <GuideItem icon={<Hash size={18} />} title="Tags" desc="Write #tags anywhere in a note (#home, #work/meetings): they show in your accent colour, and search can narrow to them. A # inside code isn't a tag." />
+                    </div>
+                    <div id="reminders">
+                      <GuideItem icon={<Bell size={18} />} title="Remind Me" desc="In a note's menu: tonight, tomorrow, next week, or any date and time, once or repeating. It rings as a notification (tap it to open the note), and its card shows when. Android may ask to allow notifications the first time." />
+                    </div>
+                    <div id="locked-notes">
+                      <GuideItem icon={<Lock size={18} />} title="Lock" desc="In a note's menu. Opening a locked note, or its menu, asks for your fingerprint, face or screen lock. Its card shows only its title, search doesn't read its text, and it never syncs: it stays on your phone." />
+                    </div>
+                    <div id="history">
+                      <GuideItem icon={<History size={18} />} title="History" desc="In a note's menu: its earlier versions, kept each time you change it and close it (up to 30). Open one to read it, and Restore puts it back (Undo too)." />
+                    </div>
                     <div id="swipe-rows">
                       <GuideItem icon={<Layout size={18} />} title="Swipe Rows" desc="In the List layout, swipe a note left to delete it or right to pin it (Settings › Gestures)." />
                     </div>
@@ -263,6 +284,9 @@ export default function UserDocs() {
                   </p>
                   <div className="space-y-4 inline-block text-left">
                     <GuideItem icon={<StickyNote size={18} />} title="Open a Result" desc="Tap a note to open it. Come back and your search is still there, so you can open the next one." />
+                    <div id="search-filters">
+                      <GuideItem icon={<Filter size={18} />} title="Filters" desc="While searching, chips under the folders narrow it further: when a note was edited (Today, Past Week, Past Month, Past Year), what's in it (Pictures, PDFs, Reminders, Checklists), and your #tags." />
+                    </div>
                     <GuideItem icon={<Search size={18} />} title="No Matches" desc="The field gives a little shake when nothing matches." />
                     <GuideItem icon={<Settings2 size={18} />} title="Long Press to Search" desc="Settings › Gestures turns holding the Pill on or off. The magnifier always works." />
                   </div>
@@ -343,6 +367,7 @@ export default function UserDocs() {
                 <SettingsSection title="Gestures" icon={<Hand size={20} />}>
                   <SettingItem title="Long Press to Search" desc="Hold the home Pill to search your notes." />
                   <SettingItem title="Swipe Rows" desc="In the List layout, swipe a note left to delete it or right to pin it." />
+                  <SettingItem title="Pull to Refresh" desc="Pull your notes down to sync with Google Drive (while sync is on)." />
                 </SettingsSection>
 
                 <SettingsSection title="Recently Deleted" icon={<Trash2 size={20} />} id="recently-deleted-settings">
@@ -350,11 +375,19 @@ export default function UserDocs() {
                   <SettingItem title="Empty Recently Deleted" desc="Delete every note in Recently Deleted for good." />
                 </SettingsSection>
 
+                <SettingsSection title="Security" icon={<Lock size={20} />} id="security-settings">
+                  <SettingItem title="App Lock" desc="Unlock mi. Notes with your fingerprint, face or screen lock." />
+                  <SettingItem title="Lock After" desc="How long mi. Notes can be away before it asks again, for App Lock and locked notes: Right Away, 1 Min, 5 Min or 30 Min." />
+                </SettingsSection>
+
                 <SettingsSection title="Backup & Reset" icon={<RefreshCw size={20} />}>
-                  <SettingItem title="Back Up" desc="Save your notes and settings to one .minotesdata file." />
+                  <SettingItem title="Back Up" desc="Save your notes and settings to a file, locked notes too, with their pictures and PDFs." />
                   <SettingItem title="Restore" desc="Bring back everything from a backup file: your settings are replaced and its notes are added beside yours." />
                   <SettingItem title="Export as Markdown" desc="Every note as a .md file, in a zip, for any notes app." />
                   <SettingItem title="Import Notes" desc="Markdown or text files become notes in the folder showing." />
+                  <SettingItem title="Sync with Google Drive" desc="Keep your notes in step with your Google Drive, in a hidden folder only mi. Notes can open. Off unless you turn it on." />
+                  <SettingItem title="Sync Now" desc="Sync straight away (it also syncs by itself after changes)." />
+                  <SettingItem title="Drive Storage" desc="How full your Google Drive is, as a bar, and how large your notes backup there is." />
                   <SettingItem title="Reset All Settings" desc="Every setting back to its default. Your notes and folders stay." />
                   <SettingItem title="Wipe All Data" desc="Delete every note, folder and setting, and start again as if just installed." />
                 </SettingsSection>
@@ -388,6 +421,9 @@ export default function UserDocs() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-left">
                   <div id="backups">
                     <GuideItem icon={<Upload size={18} />} title="Backups" desc="Settings › Backup & Reset › Back Up saves everything to one .minotesdata file. Restore on a new phone brings it all back; notes you already have stay." />
+                  </div>
+                  <div id="sync">
+                    <GuideItem icon={<Cloud size={18} />} title="Sync with Google Drive" desc="Settings › Backup & Reset. Off unless you turn it on: it says first that your notes will leave your phone, then Google signs you in. Notes, folders, pictures, PDFs and reminders go to a hidden folder in your own Google Drive that only mi. Notes can open, and stay in step after every change. If a note changed in both places, both versions are kept. Locked notes never sync. The header shows how it's going; tap it to sync now." />
                   </div>
                   <div id="markdown">
                     <GuideItem icon={<FileText size={18} />} title="Markdown" desc="Export as Markdown gives you every note as a .md file in a zip. Lists, checklists, bold, italics, dividers, quotes, code and callouts (as GitHub's > [!NOTE]) come out as Markdown, and come back the same way with Import Notes." />

@@ -216,6 +216,7 @@ fun App(vm: NotesViewModel, activity: Activity) {
                             n, s.previewLines, s.showDates, false, false,
                             if (vm.folder == null) vm.notes.folder(n.folder)?.name else null, Modifier,
                             uniform = s.layout == com.jlees.minotes.data.NotesLayout.GRID,
+                            attachments = com.jlees.minotes.home.cardAttachment(vm, n, short = s.layout == com.jlees.minotes.data.NotesLayout.GRID),
                         )
                     }
                 }
@@ -256,7 +257,9 @@ fun App(vm: NotesViewModel, activity: Activity) {
                 com.jlees.minotes.update.WhatsNewDialog(vm)
                 UndoBar(Notices.current, onTimeout = { Notices.current = null }, Modifier.align(Alignment.BottomCenter).zIndex(400f).padding(bottom = (maxOf(navDp, 0f) + 92).dp).imePadding())
             }
+            com.jlees.minotes.attach.AttachmentViewer(vm)
             Walkthrough(vm)
+            com.jlees.minotes.lock.LockScreen(vm)
         }
     }
     }

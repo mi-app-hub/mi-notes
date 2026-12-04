@@ -24,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Slider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,11 +44,11 @@ val HIGHLIGHTS = listOf(0, 0xFFFFD43B, 0xFF69DB7C, 0xFF4DABF7, 0xFFF783AC, 0xFFF
 
 /**
  * The + panel: a dividing line, or the line you're on as a quote, a code block or a callout (again: back to plain).
- * Each exports to Markdown as its own syntax ("---", "> ", a fenced block, "> [!NOTE]"). Below them, scanning the text
- * of a photo or a picture into the note (scan/).
+ * Each exports to Markdown as its own syntax ("---", "> ", a fenced block, "> [!NOTE]"). Below them, attaching pictures
+ * and PDFs to the note ([attacher], attach/), and scanning the text of a photo or a picture into it (scan/).
  */
 @Composable
-internal fun BoxScope.InsertPanel(editor: NoteEditText, open: Boolean, close: () -> Unit, keyboardBack: () -> Boolean, onSize: (Int) -> Unit) {
+internal fun BoxScope.InsertPanel(editor: NoteEditText, open: Boolean, close: () -> Unit, keyboardBack: () -> Boolean, onSize: (Int) -> Unit, attacher: com.jlees.minotes.attach.Attacher) {
     val scanning = remember { booleanArrayOf(false) } // closed for the camera or Files: no keyboard in between
     // each leads straight on to writing: the keyboard comes back for the line after the divider, or in the block
     fun thenType(make: () -> Unit) {
@@ -58,6 +57,9 @@ internal fun BoxScope.InsertPanel(editor: NoteEditText, open: Boolean, close: ()
     }
     // scanned text goes in at the cursor (kept while the camera or Files is open), and writing carries on after it
     val scan = rememberScanner { text -> thenType { editor.insertLines(text) } }
+    // Attach and Scan each open a choice (what kind of file; camera or Files) in place of the second row
+    var choice by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(open) { if (!open) choice = null }
     EditorPanel(editor, open, close, onSize, ownsKeyboard = false, keyboardBack = { val leftToScan = scanning[0]; scanning[0] = false; !leftToScan && keyboardBack() }) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -67,8 +69,22 @@ internal fun BoxScope.InsertPanel(editor: NoteEditText, open: Boolean, close: ()
                 PanelTile("info", "Callout") { thenType { editor.block(BlockKind.CALLOUT) } }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PanelTile("photo_camera", "Scan with Camera") { scanning[0] = true; close(); scan.camera() }
-                PanelTile("image", "Scan from Files") { scanning[0] = true; close(); scan.files() }
+                when (choice) {
+                    "attach" -> {
+                        PanelTile("arrow_back", "Back") { choice = null }
+                        PanelTile("image", "Picture") { scanning[0] = true; close(); attacher.pictures() }
+                        PanelTile("picture_as_pdf", "PDF") { scanning[0] = true; close(); attacher.pdfs() }
+                    }
+                    "scan" -> {
+                        PanelTile("arrow_back", "Back") { choice = null }
+                        PanelTile("photo_camera", "Camera") { scanning[0] = true; close(); scan.camera() }
+                        PanelTile("folder", "Files") { scanning[0] = true; close(); scan.files() }
+                    }
+                    else -> {
+                        PanelTile("attach_file", "Attach") { choice = "attach" }
+                        PanelTile("document_scanner", "Scan") { choice = "scan" }
+                    }
+                }
             }
         }
     }

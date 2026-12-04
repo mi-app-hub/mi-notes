@@ -6,4 +6,6 @@
     <cache-path name="updates" path="updates/" />
     <!-- a photo taken to scan its text (scan/), deleted once read -->
     <cache-path name="scan" path="scan/" />
+    <!-- a note's attachment, opened in another app (attach/) -->
+    <files-path name="attachments" path="attachments/" />
 </paths>

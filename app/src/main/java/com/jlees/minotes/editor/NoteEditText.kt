@@ -5,9 +5,6 @@ package com.jlees.minotes.editor
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.BitmapFactory
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
 import android.text.Editable
@@ -21,9 +18,8 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
-import com.jlees.minotes.notes.IMAGE_CHAR
+import com.jlees.minotes.notes.OBJECT_CHAR
 import com.jlees.minotes.notes.ListKind
-import com.jlees.minotes.notes.NoteImages
 import com.jlees.minotes.notes.RichText
 import com.jlees.minotes.notes.SpanType
 
@@ -37,6 +33,11 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
     var haptics: com.jlees.minotes.ui.common.Haptics? = null
     /** The text was touched (not a checkbox): the format panel gives way to the keyboard. */
     var onTouchText: () -> Unit = {}
+    /** A picture or PDF in the text tapped (its file): the viewer opens. */
+    var onAttachmentTap: (String) -> Unit = {}
+    /** A PDF tile's colour, and a picture's until it's read (set from the theme, as the inks are). */
+    var tileFill = 0x33FFFFFF
+        set(v) { if (field != v) { field = v; redrawAttachments { true } } }
     /** Ticked items move below the rest of their checklist (Settings › Notes › Checked Items to Bottom). */
     var checkedToBottom = false
     /** A tap on the text brings the keyboard up (off while the format panel is open: a tap there only moves the cursor). */
@@ -50,7 +51,13 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
     fun showKeyboard() { context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(this, 0) }
     fun hideKeyboard() { context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0) }
     /** The colour of ticked items' text. */
+    // the theme's colours arrive after the note has loaded (EditorScreen sets them): each one, when it comes or changes,
+    // goes on what's in the note already, not only on what's typed next
     var fadedInk = 0x80FFFFFF.toInt()
+        set(v) { if (field != v) { field = v; refreshDone(text, v) } }
+    /** The colour #tags show in (the accent). */
+    var tagInk = 0xFF3D9BFF.toInt()
+        set(v) { if (field != v) { field = v; refreshTags(text, v) } }
     /** Bumped on every change, so Compose can re-read the format state. */
     var version = 0; private set
 
@@ -164,7 +171,7 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
         keepTrailingLine() // again, after the edits above; the last paragraph's format covers that line break
         normalizeParagraphs(e)
         fixTitle(e)
-        refreshDone(e, fadedInk)
+        refreshDone(e, fadedInk); refreshTags(e, tagInk)
     }
 
     // ---- the title: with one, the note is one text and the title is simply its first line (blank when that line is),
@@ -237,9 +244,9 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
         val all = if (title == null) rt else RichText(t + "\n" + rt.text, rt.spans.map { it.copy(start = it.start + t.length + 1, end = it.end + t.length + 1) })
         committedTitle = t
         busy = true
-        RichCodec.load(text, all, ::loadImage, ::pageWidth)
+        RichCodec.load(text, all, ::pageWidth, ::attachmentDrawable)
         fixTitle(text)
-        refreshDone(text, fadedInk)
+        refreshDone(text, fadedInk); refreshTags(text, tagInk)
         busy = false
         setSelection(0)
         history.clear(); at = -1; snapshot()
@@ -287,13 +294,133 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
     fun blockAt(): BlockKind? = blockAt(text, sel().first)
 
     /** A dividing line on a line of its own at the cursor, with a line after it to carry on writing. */
+    /**
+     * [list] at the cursor (in place of a selection), each on a line of its own, as one undo step, with a line after
+     * them to carry on writing on.
+     */
+    fun insertAttachments(list: List<com.jlees.minotes.notes.Attachment>) {
+        if (list.isEmpty()) return
+        val (s, e) = sel()
+        edit { t ->
+            t.delete(s, e)
+            var at = s
+            if (at > 0 && t[at - 1] != '\n') { t.insert(at, "\n"); at++ }
+            for (a in list) {
+                t.insert(at, "$OBJECT_CHAR\n")
+                t.setSpan(AttachmentSpan(a.file, a.name, attachmentDrawable(a.file, a.name)), at, at + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                at += 2
+            }
+            selS = at.coerceAtMost(t.length - 1); selE = selS
+            setSelection(selS)
+        }
+    }
+
+    /** Takes attachment [file] out of the text, with its line (one undo step); returns where it was (-1: not there), for [putBackAttachment]. */
+    fun removeAttachment(file: String): Int {
+        var at = -1
+        edit { t ->
+            val sp = t.getSpans(0, t.length, AttachmentSpan::class.java).firstOrNull { it.file == file } ?: return@edit
+            val a = t.getSpanStart(sp)
+            t.removeSpan(sp)
+            t.delete(a, if (a + 1 < t.length && t[a + 1] == '\n') a + 2 else a + 1)
+            at = a
+        }
+        return at
+    }
+
+    /** [a] back on a line of its own at [at] (where [removeAttachment] took it from), whatever was typed since. */
+    fun putBackAttachment(at: Int, a: com.jlees.minotes.notes.Attachment) {
+        edit { t ->
+            var p = at.coerceIn(0, t.length - 1)
+            if (p > 0 && t[p - 1] != '\n') { t.insert(p, "\n"); p++ }
+            t.insert(p, "$OBJECT_CHAR\n")
+            t.setSpan(AttachmentSpan(a.file, a.name, attachmentDrawable(a.file, a.name)), p, p + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
+    // a new width (the page measured at last, the phone turned, split screen): pictures and PDF tiles drawn to it again
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w != oldw && w > 0) post { redrawAttachments { true } }
+    }
+
+    /** Draws the attachments [which] chooses again, from their files and at the page's width now. */
+    private fun redrawAttachments(which: (AttachmentSpan) -> Boolean) {
+        val t = text ?: return
+        for (sp in t.getSpans(0, t.length, AttachmentSpan::class.java)) {
+            if (!which(sp)) continue
+            val s = t.getSpanStart(sp); val e = t.getSpanEnd(sp); val flags = t.getSpanFlags(sp)
+            t.removeSpan(sp)
+            t.setSpan(AttachmentSpan(sp.file, sp.name, attachmentDrawable(sp.file, sp.name)), s, e, flags)
+        }
+    }
+
+    // ---- attachments in the text: a picture across the page (read off the main thread, its place sized at once), a PDF as a tile
+
+    /**
+     * What attachment [file] draws: its picture at the page's width, or a PDF's tile; a grey place while its file isn't
+     * here yet (sync brings it: [refreshAttachments]). A picture is read off the main thread, once (Attachments keeps
+     * it), its place sized at once from the file's header so the text lays out right away.
+     */
+    fun attachmentDrawable(file: String, name: String): android.graphics.drawable.Drawable {
+        val d = resources.displayMetrics.density
+        val w = pageWidth()
+        val a = com.jlees.minotes.notes.Attachment(file, name)
+        val f = com.jlees.minotes.attach.Attachments.file(context, a)
+        if (file.endsWith(".pdf", true)) return FileTile(name, ParaSpan.Look.ink, tileFill, d).apply { setBounds(0, 0, w, (64 * d).toInt()) }
+        val header = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        if (f != null && f.exists()) android.graphics.BitmapFactory.decodeFile(f.path, header)
+        val ok = header.outWidth > 0 && header.outHeight > 0
+        val h = if (ok) (header.outHeight * w.toFloat() / header.outWidth).toInt().coerceAtMost((w * 1.6f).toInt()) else (160 * d).toInt()
+        val late = LateDrawable(12 * d, tileFill, missing = !ok).apply { setBounds(0, 0, w, h) }
+        if (ok) decoder.execute {
+            val bmp = runCatching { com.jlees.minotes.attach.Attachments.thumbnail(context, a, w) }.getOrNull() ?: return@execute
+            main.post { late.inner = android.graphics.drawable.BitmapDrawable(resources, bmp); redraw(late) }
+        }
+        return late
+    }
+
+    /**
+     * Shows a picture that's just been read: its span set again. Android draws an editable text in blocks it keeps and
+     * only draws a block again when something in it changes; invalidate() alone leaves the grey place showing.
+     */
+    private fun redraw(d: android.graphics.drawable.Drawable) {
+        val t = text ?: return
+        val sp = t.getSpans(0, t.length, AttachmentSpan::class.java).firstOrNull { it.drawable === d } ?: return
+        val s = t.getSpanStart(sp); val e = t.getSpanEnd(sp); val flags = t.getSpanFlags(sp)
+        t.removeSpan(sp); t.setSpan(sp, s, e, flags)
+    }
+
+    /** Pictures whose files weren't here when the note opened, and are now (sync brought them): drawn now. */
+    fun refreshAttachments() = redrawAttachments { sp ->
+        (sp.drawable as? LateDrawable)?.missing == true &&
+            com.jlees.minotes.attach.Attachments.file(context, com.jlees.minotes.notes.Attachment(sp.file, sp.name))?.exists() == true
+    }
+
+    /** The attachment on the cursor's line, or null (for screen readers, which can't aim a tap at it). */
+    private fun attachmentAtCursor(): AttachmentSpan? {
+        val p = paragraphStart(text, sel().first)
+        return text.getSpans(p, (p + 1).coerceAtMost(text.length), AttachmentSpan::class.java).firstOrNull { text.getSpanStart(it) == p }
+    }
+
+    /** The attachment under ([x], [y]), or null. */
+    private fun attachmentAt(x: Float, y: Float): AttachmentSpan? {
+        val l = layout ?: return null
+        val line = l.getLineForVertical((y - totalPaddingTop + scrollY).toInt())
+        val s = l.getLineStart(line); val e = l.getLineEnd(line)
+        val sp = text.getSpans(s, e, AttachmentSpan::class.java).firstOrNull { text.getSpanStart(it) in s until e } ?: return null
+        val left = totalPaddingLeft; val right = left + sp.drawable.bounds.width()
+        return sp.takeIf { x >= left && x <= right }
+    }
+    private var downOnAttachment: AttachmentSpan? = null
+
     fun insertDivider() {
         val (s, e) = sel()
         edit { t ->
             t.delete(s, e)
             val before = if (s > 0 && t[s - 1] != '\n') "\n" else ""
             // always a line after it to carry on writing on, never beside the object
-            t.insert(s, "$before$IMAGE_CHAR\n")
+            t.insert(s, "$before$OBJECT_CHAR\n")
             val at = s + before.length
             t.setSpan(DividerSpan(::pageWidth), at, at + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             selS = (at + 2).coerceAtMost(t.length - 1); selE = selS
@@ -334,7 +461,7 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
     /** Runs a formatting change as one step: one undo, saved at once. */
     private fun edit(f: (Editable) -> Unit) {
         busy = true
-        try { f(text); keepTrailingLine(); normalizeParagraphs(text); fixTitle(text); refreshDone(text, fadedInk) } finally { busy = false }
+        try { f(text); keepTrailingLine(); normalizeParagraphs(text); fixTitle(text); refreshDone(text, fadedInk); refreshTags(text, tagInk) } finally { busy = false }
         // lay the text out again: Android moves the lines below a change only for typing, so text made bigger by a span
         // (a size, a style) overlapped the lines under it until the next keystroke. setBreakStrategy rebuilds the layout
         // even when the value is unchanged
@@ -376,9 +503,9 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
     private fun restore(s: Snapshot) {
         val was = text.toString()
         busy = true
-        RichCodec.load(text, s.text, ::loadImage, ::pageWidth)
+        RichCodec.load(text, s.text, ::pageWidth, ::attachmentDrawable)
         fixTitle(text)
-        refreshDone(text, fadedInk)
+        refreshDone(text, fadedInk); refreshTags(text, tagInk)
         busy = false
         val now = text.toString()
         if (now == was) { selS = s.selStart.coerceIn(0, length()); selE = s.selEnd.coerceIn(0, length()) }
@@ -538,12 +665,13 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
                 downX = event.x; downY = event.y; downAt = event.eventTime; scrolled = false
                 main.removeCallbacks(keyboardForTap) // a second tap: a double tap, which selects
                 downOnCheck = checkAt(event.x, event.y); if (downOnCheck >= 0) return true
+                downOnAttachment = attachmentAt(event.x, event.y)
                 holdSelection = false; touchedText = true; lostRange = null; onTouchText()
             }
             MotionEvent.ACTION_MOVE -> {
                 // moved before the long-press time: a scroll (or the start of one), never a tap
                 if (!scrolled && kotlin.math.hypot(event.x - downX, event.y - downY) > slop &&
-                    event.eventTime - downAt < android.view.ViewConfiguration.getLongPressTimeout()) { scrolled = true; downOnCheck = -1 }
+                    event.eventTime - downAt < android.view.ViewConfiguration.getLongPressTimeout()) { scrolled = true; downOnCheck = -1; downOnAttachment = null }
                 if (downOnCheck >= 0) return true
             }
             MotionEvent.ACTION_UP -> {
@@ -552,13 +680,20 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
                     if (checkAt(event.x, event.y) == p) edit { toggleCheck(it, p, checkedToBottom) }
                     return true
                 }
+                // a tap on a picture or PDF: it opens (no cursor, no keyboard)
+                val tapped = downOnAttachment; downOnAttachment = null
+                if (tapped != null && !scrolled && attachmentAt(event.x, event.y) === tapped && event.eventTime - downAt < android.view.ViewConfiguration.getLongPressTimeout()) {
+                    val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }; super.onTouchEvent(cancel); cancel.recycle()
+                    onAttachmentTap(tapped.file)
+                    return true
+                }
                 // a scroll that ended here: let the text forget the touch, so no cursor is placed and no keyboard opens
                 if (scrolled) { val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }; super.onTouchEvent(cancel); cancel.recycle(); return true }
                 // a tap (let go before the long-press time, which selects): the keyboard, unless it turns out to select
                 if (event.eventTime - downAt < android.view.ViewConfiguration.getLongPressTimeout())
                     main.postDelayed(keyboardForTap, android.view.ViewConfiguration.getDoubleTapTimeout().toLong())
             }
-            MotionEvent.ACTION_CANCEL -> { downOnCheck = -1 }
+            MotionEvent.ACTION_CANCEL -> { downOnCheck = -1; downOnAttachment = null }
         }
         return super.onTouchEvent(event)
     }
@@ -574,31 +709,6 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
         val rtl = l.getParagraphDirection(line) < 0
         val w = p.hitWidth() + 8 * resources.displayMetrics.density
         return if ((!rtl && lx <= w && lx >= p.level * ParaSpan.Look.indent - 8 * resources.displayMetrics.density) || (rtl && lx >= l.width - w)) start else -1
-    }
-
-    // ---- pictures: scaled to the editor's width, rounded off by the note's corners
-
-    /**
-     * Picture [name] scaled to [widthPct] percent of the editor's width (0: all of it). Its size comes from the file's
-     * header at once (cheap), so the text lays out right away; the picture itself is decoded off the main thread and
-     * drawn in when it's ready, so opening a note with photos doesn't stall.
-     */
-    private fun loadImage(name: String, widthPct: Int): Drawable? {
-        val f = NoteImages.file(context, name)
-        if (!f.exists()) return null
-        val maxW = ((width - totalPaddingLeft - totalPaddingRight).takeIf { it > 0 } ?: (resources.displayMetrics.widthPixels - 40 * resources.displayMetrics.density).toInt())
-        val header = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(f.path, header)
-        if (header.outWidth <= 0 || header.outHeight <= 0) return null
-        val w = (if (widthPct in 1..99) maxW * widthPct / 100 else maxW).coerceAtLeast(1)
-        var sample = 1
-        while (header.outWidth / (sample * 2) >= w) sample *= 2
-        val late = LateDrawable().apply { setBounds(0, 0, w, (header.outHeight * w.toFloat() / header.outWidth).toInt()) }
-        decoder.execute {
-            val bmp = BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return@execute
-            main.post { late.inner = BitmapDrawable(resources, bmp).apply { bounds = late.bounds }; invalidate() }
-        }
-        return late
     }
 
     // ---- screen readers can't aim at a box: ticking the checklist item at the cursor is an action on the editor
@@ -622,10 +732,17 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
         checkItemAtCursor()?.let { (_, ticked) ->
             info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(com.jlees.minotes.R.id.tick_item, if (ticked) "Untick item" else "Tick item"))
         }
+        attachmentAtCursor()?.let { a ->
+            info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(com.jlees.minotes.R.id.open_attachment,
+                (if (a.file.endsWith(".pdf", true)) "Open PDF " else "Open picture ") + a.name))
+        }
     }
 
-    override fun performAccessibilityAction(action: Int, arguments: android.os.Bundle?): Boolean =
-        if (action == com.jlees.minotes.R.id.tick_item) toggleCheckAtCursor() else super.performAccessibilityAction(action, arguments)
+    override fun performAccessibilityAction(action: Int, arguments: android.os.Bundle?): Boolean = when (action) {
+        com.jlees.minotes.R.id.tick_item -> toggleCheckAtCursor()
+        com.jlees.minotes.R.id.open_attachment -> attachmentAtCursor()?.let { onAttachmentTap(it.file); true } ?: false
+        else -> super.performAccessibilityAction(action, arguments)
+    }
 
     /** Hands over anything typed in the last moment (the 300 ms before a pause commits it): the app or the note is closing. */
     fun flush() { if (commitPending) { main.removeCallbacks(commit); commit.run() } }
@@ -642,17 +759,8 @@ internal fun changedUpTo(was: String, now: String): Int {
     return now.length - k
 }
 
-/** A picture's place, sized at once, that draws the picture once it's been decoded ([inner]). */
-private class LateDrawable : Drawable() {
-    var inner: Drawable? = null
-    override fun draw(canvas: android.graphics.Canvas) { inner?.draw(canvas) }
-    override fun setAlpha(alpha: Int) { inner?.alpha = alpha }
-    override fun setColorFilter(filter: android.graphics.ColorFilter?) { inner?.colorFilter = filter }
-    @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
-}
-
 /** The undo history's size cap, in characters across all its snapshots. */
 private const val MAX_HISTORY_CHARS = 2_000_000
 
-/** Pictures in older notes are decoded here, one at a time, off the main thread. */
-private val decoder = java.util.concurrent.Executors.newSingleThreadExecutor()
+/** Pictures in notes are read here, off the main thread, two at a time. */
+private val decoder = java.util.concurrent.Executors.newFixedThreadPool(2)

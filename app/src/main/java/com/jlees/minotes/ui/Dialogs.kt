@@ -62,7 +62,7 @@ fun Dialogs(vm: NotesViewModel) {
     val ask = shown ?: return
     val close = { vm.ask = null }
     // a form loses what was typed if the dim closed it; an alert or a picker loses nothing
-    ModalFrame(vm.ask != null, close, dismissOnScrim = ask is Ask.Alert || ask is Ask.MoveNote || ask is Ask.FolderMenu) {
+    ModalFrame(vm.ask != null, close, dismissOnScrim = ask is Ask.Alert || ask is Ask.MoveNote || ask is Ask.FolderMenu || ask is Ask.Reminder || ask is Ask.History) {
         when (ask) {
             is Ask.RenameNote -> NameDialog("Rename Note", vm.notes[ask.id]?.title.orEmpty(), "Title", close) { vm.notes.rename(ask.id, it) }
             is Ask.NewFolder -> NameDialog("New Folder", "", "Name", close, confirm = "Create", requireText = true) { name ->
@@ -71,6 +71,8 @@ fun Dialogs(vm: NotesViewModel) {
             }
             is Ask.RenameFolder -> NameDialog("Rename Folder", vm.notes.folder(ask.id)?.name.orEmpty(), "Name", close, requireText = true) { vm.notes.renameFolder(ask.id, it) }
             is Ask.MoveNote -> MoveDialog(vm, ask.id, close)
+            is Ask.Reminder -> com.jlees.minotes.remind.ReminderDialog(vm, ask.id, close)
+            is Ask.History -> com.jlees.minotes.history.HistoryDialog(vm, ask.id, close)
             is Ask.FolderMenu -> FolderMenu(vm, ask.id, close)
             is Ask.Alert -> DialogCard(ask.title, actions = {
                 if (ask.confirm != null) { DialogAction("Cancel") { close() }; DialogAction(ask.confirm, ask.destructive) { close(); ask.onConfirm() } }
@@ -96,7 +98,7 @@ private fun NameDialog(title: String, initial: String, placeholder: String, clos
 /** One row of a choice list (mi-brand): 48 tall, 12dp corners, a 22dp symbol, the label; [checked] marks the current
  *  choice with the accent and a check, [danger] colours it as destructive. */
 @Composable
-private fun ChoiceRow(icon: String, label: String, checked: Boolean = false, danger: Boolean = false, onClick: () -> Unit) {
+internal fun ChoiceRow(icon: String, label: String, checked: Boolean = false, danger: Boolean = false, onClick: () -> Unit) {
     val ui = LocalUi.current
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).touchable(onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 8.dp),

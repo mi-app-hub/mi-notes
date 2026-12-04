@@ -18,8 +18,8 @@ android {
         applicationId = "com.jlees.minotes"
         minSdk = 26
         targetSdk = 36
-        versionCode = 112
-        versionName = "1.1.2"
+        versionCode = 120
+        versionName = "1.2.0"
     }
 
     signingConfigs {
@@ -82,6 +82,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     // scanning text (scan/): on-device recognition, its model bundled in the APK; its reporting is removed in the manifest
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Sync with Google Drive (sync/, off unless turned on): Google's sign-in, asking only for access to the files mi. makes
+    implementation("com.google.android.gms:play-services-auth:21.4.0")
+    // App Lock and locked notes (lock/): the fingerprint, face or screen lock prompt
+    implementation("androidx.biometric:biometric:1.1.0")
     // finds leaked screens and views while developing; debug builds only, nothing of it reaches a release
     debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
     testImplementation("junit:junit:4.13.2")

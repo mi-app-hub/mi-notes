@@ -13,7 +13,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Slider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +37,8 @@ fun BoxScope.FormatPill(
     onShrink: (dy: Float) -> Unit = {}, onShrinkRelease: (close: Boolean) -> Unit = {},
     /** The note isn't fully open: the Pill hides (a copy above the note turns into the home bar's Pill). */
     hidden: () -> Boolean = { false }, onPlace: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit = {},
+    /** Picking pictures or PDFs to put in the note (the + panel). */
+    attacher: com.jlees.minotes.attach.Attacher,
 ) {
     val ui = LocalUi.current
     val scope = rememberCoroutineScope()
@@ -49,7 +50,7 @@ fun BoxScope.FormatPill(
     var insert by remember { mutableStateOf(false) } // the + panel is open
     // closing it brings the keyboard back, unless it closed for the format panel (which keeps the keyboard away)
     val panelNow by rememberUpdatedState(panel)
-    InsertPanel(editor, insert, close = { insert = false }, keyboardBack = { !panelNow }, onSize = onInsertSize)
+    InsertPanel(editor, insert, close = { insert = false }, keyboardBack = { !panelNow }, onSize = onInsertSize, attacher = attacher)
     // the panel takes the keyboard's place: a keyboard that shows up late (after a long press, say) goes away again.
     // Tapping the text closes the panel first (NoteEditText.onTouchText), so that keyboard stays.
     @OptIn(ExperimentalLayoutApi::class) val keyboardUp = WindowInsets.isImeVisible

@@ -8,7 +8,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
-import android.graphics.drawable.Drawable
 import android.text.Layout
 import android.text.Spanned
 import android.text.TextPaint
@@ -16,7 +15,6 @@ import android.text.style.AlignmentSpan
 import android.text.style.BackgroundColorSpan
 import android.text.style.CharacterStyle
 import android.text.style.ForegroundColorSpan
-import android.text.style.ImageSpan
 import android.text.style.LeadingMarginSpan
 import android.text.style.MetricAffectingSpan
 import android.text.style.RelativeSizeSpan
@@ -93,19 +91,9 @@ class StrikeSpan : StrikethroughSpan()
 /** A paragraph's alignment (centre or end; start is the absence of one). */
 class AlignSpan(val align: Layout.Alignment) : AlignmentSpan { override fun getAlignment() = align }
 
-/**
- * A picture in the note, on its one [com.jlees.minotes.notes.IMAGE_CHAR]. [name] is its file in the note's images;
- * [width] its width in percent of the page (0: the full width).
- */
-class NoteImageSpan(val name: String, val width: Int, d: Drawable) : ImageSpan(d, ALIGN_BOTTOM) {
-    /** Where it was last drawn, in the text layout's coordinates (the resize frame is drawn on exactly this). */
-    var drawnX = 0f; private set
-    var drawnTop = 0f; private set
-
-    override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
-        drawnX = x; drawnTop = (bottom - drawable.bounds.bottom).toFloat() // as ImageSpan places an ALIGN_BOTTOM picture
-        super.draw(canvas, text, start, end, x, top, y, bottom, paint)
-    }
+/** A #tag in the accent colour, a touch bolder. Not saved: it follows the text (Formatting.refreshTags). */
+class TagSpan(val ink: Int) : CharacterStyle(), UpdateAppearance {
+    override fun updateDrawState(tp: TextPaint) { tp.color = ink; tp.isFakeBoldText = true }
 }
 
 /** Crossed out and faded: a ticked checklist item's text. Not saved: it follows the item's [ParaSpan.checked]. */
@@ -130,7 +118,7 @@ class ParaSpan(val kind: ListKind, val level: Int, val checked: Boolean = false)
         val left = x + dir * level * Look.indent
         val d = Look.density
         val saved = p.color; val style = p.style; val stroke = p.strokeWidth
-        // the marker sits on the first line's text: centred on its x-height, not the line's (taller, if it holds a picture)
+        // the marker sits on the first line's text: centred on its x-height, not the line's (taller, if it holds bigger text)
         val mid = baseline - (p.descent() - p.ascent()) * 0.32f
         p.isAntiAlias = true
         when (kind) {
@@ -241,6 +229,58 @@ class BlockSpan(val kind: BlockKind) : MetricAffectingSpan(), LeadingMarginSpan 
 }
 
 /** A dividing line across the page, on its one placeholder character. */
+/**
+ * A picture or PDF in the note, on its own line's [com.jlees.minotes.notes.OBJECT_CHAR]: [file] in attachments/, [name]
+ * as it was called. It draws [d]: the picture across the page, or a PDF's tile (NoteEditText.attachmentDrawable).
+ */
+class AttachmentSpan(val file: String, val name: String, d: android.graphics.drawable.Drawable) : android.text.style.ImageSpan(d, ALIGN_BOTTOM)
+
+/**
+ * A picture's place in the text, sized at once, that draws the picture (rounded off by [radius]) once it's been read
+ * ([inner]); [fill] until then. [missing]: its file wasn't on the phone when it was made (sync brings it).
+ */
+internal class LateDrawable(private val radius: Float, private val fill: Int, val missing: Boolean = false) : android.graphics.drawable.Drawable() {
+    var inner: android.graphics.drawable.Drawable? = null
+    private val clip = Path()
+    private val box = RectF()
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        box.set(b); clip.reset(); clip.addRoundRect(box, radius, radius, Path.Direction.CW)
+        canvas.save(); canvas.clipPath(clip)
+        val i = inner
+        if (i == null) { paint.color = fill; canvas.drawRect(b, paint) } else { i.bounds = b; i.draw(canvas) }
+        canvas.restore()
+    }
+    override fun setAlpha(alpha: Int) { inner?.alpha = alpha }
+    override fun setColorFilter(filter: android.graphics.ColorFilter?) { inner?.colorFilter = filter }
+    @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+}
+
+/** A PDF in the text: a tile with a red "PDF" badge and its name (shortened to fit once, not on every draw). */
+internal class FileTile(private val name: String, private val ink: Int, private val fill: Int, private val d: Float) : android.graphics.drawable.Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 15 * d }
+    private val box = RectF(); private val badge = RectF()
+    private var shown = ""; private var shownFor = -1f
+    override fun draw(canvas: Canvas) {
+        box.set(bounds)
+        paint.style = Paint.Style.FILL; paint.color = fill
+        canvas.drawRoundRect(box, 12 * d, 12 * d, paint)
+        badge.set(box.left + 12 * d, box.centerY() - 16 * d, box.left + 52 * d, box.centerY() + 16 * d)
+        paint.color = 0xFFE5484D.toInt(); canvas.drawRoundRect(badge, 6 * d, 6 * d, paint)
+        paint.color = 0xFFFFFFFF.toInt(); paint.textSize = 11 * d; paint.isFakeBoldText = true; paint.textAlign = Paint.Align.CENTER
+        canvas.drawText("PDF", badge.centerX(), badge.centerY() + 4 * d, paint)
+        val room = box.right - badge.right - 28 * d
+        if (room != shownFor) { shown = android.text.TextUtils.ellipsize(name.ifBlank { "Document.pdf" }, text, room, android.text.TextUtils.TruncateAt.END).toString(); shownFor = room }
+        text.color = ink
+        canvas.drawText(shown, badge.right + 14 * d, box.centerY() + 5 * d, text)
+    }
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha; text.alpha = alpha }
+    override fun setColorFilter(filter: android.graphics.ColorFilter?) { paint.colorFilter = filter; text.colorFilter = filter }
+    @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+}
+
 class DividerSpan(private val pageWidth: () -> Int) : android.text.style.ReplacementSpan() {
     override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
         val h = (paint.textSize * 1.2f).toInt()

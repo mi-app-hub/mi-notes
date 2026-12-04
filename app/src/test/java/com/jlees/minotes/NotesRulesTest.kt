@@ -107,7 +107,7 @@ class NotesRulesTest {
         assertEquals(28, s.cornerRadius); assertEquals(1.2f, s.fontScale); assertEquals(2, s.previewLines)
     }
 
-    @Test fun wordsAreCounted() = assertEquals(3, wordCount("one  two\n$IMAGE_CHAR three"))
+    @Test fun wordsAreCounted() = assertEquals(3, wordCount("one  two\n$OBJECT_CHAR three"))
 
     @Test fun oldGridSettingLoadsAsStaggered() {
         val s = com.jlees.minotes.data.json.decodeFromString(Settings.serializer(), """{"layout":"grid","hidePillOnScroll":true}""")
@@ -133,10 +133,11 @@ class NotesRulesTest {
 
     @Test fun aBackupKeepsWhatBelongsToThisPhone() {
         val mine = Settings(lastFolder = "f", lastUpdateCheck = 5, lastSeenVersion = 100)
-        val theirs = Settings(lastFolder = "g", lastUpdateCheck = 9, lastSeenVersion = 90, accentColor = "#34C759")
+        val theirs = Settings(lastFolder = "g", lastUpdateCheck = 9, lastSeenVersion = 90, accentColor = "#34C759", notificationsAsked = true)
         val result = theirs.importedOver(mine)
         assertEquals("#34C759", result.accentColor)
         assertEquals(Triple("f", 5L, 100), Triple(result.lastFolder, result.lastUpdateCheck, result.lastSeenVersion))
+        assertEquals(false, result.notificationsAsked) // the other phone showed its notice; this one hasn't yet
     }
 
     @Test fun aShorterKeepPeriodCountsWhatItWouldDelete() {
@@ -154,5 +155,35 @@ class NotesRulesTest {
         assertEquals(notes.size - 2, com.jlees.minotes.notes.purgeExpired(notes, now, 7).size)
         assertEquals("1 note deleted more than 30 days ago", com.jlees.minotes.notes.expiredWords(1, "30 Days"))
         assertEquals("2 notes deleted more than 1 week ago", com.jlees.minotes.notes.expiredWords(2, "1 Week"))
+    }
+
+    @Test fun tagsAreWordsAfterAHashAnywhereButNotHeadingsNumbersOrLinks() {
+        val n = Note("a", "Plans #Work", RichText("# Big heading\nbuy milk #home and #2 then see site.com/#top and a#b #road-trip"))
+        assertEquals(setOf("work", "home", "road-trip"), tagsOf(n))
+        // not inside code: a code block, or code in a line
+        val code = Note("c", "", RichText("#real\n#include <x>\nuse #fff here", listOf(Span(6, 18, SpanType.BLOCK, BlockKinds.CODE), Span(23, 27, SpanType.FONT, "mono"))))
+        assertEquals(setOf("real"), tagsOf(code))
+        // as Obsidian: nested tags, a number with a letter, not a number alone, not escaped
+        assertEquals(setOf("work/meetings", "2026goals"), tagsOf(Note("b", "", RichText("#work/meetings #2026goals #1984 \\#not"))))
+        assertEquals(setOf("work"), tagsOf(n.copy(locked = true))) // a locked note's text isn't read
+        assertEquals(listOf("home", "road-trip"), allTags(listOf(n.copy(title = ""), Note("b", "", RichText("#home"))))) // the most used first
+    }
+
+    @Test fun searchNarrowsByTagsDateAndWhatsInANote() {
+        val day = 86_400_000L; val now = 100 * day
+        val notes = listOf(
+            Note("pic", "", RichText("#trip\n\uFFFC", listOf(Span(6, 7, SpanType.ATTACHMENT, "a.jpg"))), edited = now - 2 * day),
+            Note("pdf", "", RichText("#trip #work\n\uFFFC", listOf(Span(12, 13, SpanType.ATTACHMENT, "b.pdf"))), edited = now - 40 * day),
+            Note("rem", "Secret", RichText("hidden words"), edited = now, reminder = Reminder(now), locked = true),
+        )
+        fun ids(f: SearchFilter, q: String = "") = visibleNotes(notes, null, q, SortOrder.MANUAL, f, now).map { it.id }
+        assertEquals(listOf("pdf"), ids(SearchFilter(tags = setOf("trip", "work"))))
+        assertEquals(listOf("pic", "rem"), ids(SearchFilter(within = Within.WEEK)))
+        assertEquals(listOf("pic"), ids(SearchFilter(has = setOf(Has.PICTURES))))
+        assertEquals(listOf("rem"), ids(SearchFilter(has = setOf(Has.REMINDER))))
+        // a reminder that's rung and won't again isn't one any more
+        assertEquals(emptyList<String>(), visibleNotes(notes.map { if (it.id == "rem") it.copy(reminder = Reminder(1)) else it }, null, "", SortOrder.MANUAL, SearchFilter(has = setOf(Has.REMINDER)), now).map { it.id })
+        assertEquals(emptyList<String>(), ids(SearchFilter(), "hidden")) // a locked note's text isn't searched
+        assertEquals(listOf("rem"), ids(SearchFilter(), "secret"))     // its title is
     }
 }

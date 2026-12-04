@@ -146,6 +146,11 @@ fun NoteMenu(vm: NotesViewModel, fromTop: Boolean, statusDp: Float, navDp: Float
                         }
                     }
                 }
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                    Round("notifications", if (n.reminder != null) "Reminder" else "Remind Me") { close(); vm.ask = Ask.Reminder(n.id) }
+                    Round(if (n.locked) "lock_open" else "lock", if (n.locked) "Unlock" else "Lock") { vm.toggleLock(n.id) }
+                    Round("history", "History") { close(); vm.ask = Ask.History(n.id) }
+                }
                 // 4. tools
                 MenuHeading("Tools")
                 Row(Modifier.fillMaxWidth()) {

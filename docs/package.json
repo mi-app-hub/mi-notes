@@ -7,10 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "deploy": "npm run build && touch ./out/.nojekyll && gh-pages -d out -t",
+    "deploy": "npm run build && npm run web && touch ./out/.nojekyll && gh-pages -d out -t",
     "theme": "node scripts/theme.mjs",
     "predev": "node scripts/theme.mjs",
-    "prebuild": "node scripts/theme.mjs"
+    "prebuild": "node scripts/theme.mjs",
+    "web": "rm -rf out/web && mkdir -p out/web && cp ../web/soon.html out/web/index.html && cp src/app/theme.css src/fonts/google_sans_flex.ttf out/web/",
+    "web:editor": "npm --prefix ../web install --no-audit --no-fund && npm --prefix ../web run build && rm -rf out/web && mkdir -p out/web && cp -R ../web/index.html ../web/style.css ../web/app.js ../web/icons.js ../web/config.js ../web/vendor out/web/ && cp src/app/theme.css src/fonts/google_sans_flex.ttf out/web/"
   },
   "dependencies": {
     "autoprefixer": "^10.4.23",

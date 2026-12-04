@@ -77,6 +77,8 @@ fun EditorScreen(
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f * s.editorTextScale)
             setLineSpacing(5 * d, 1f)
             fadedInk = ui.cs.onSurfaceVariant.copy(alpha = 0.6f).toArgb()
+            tagInk = ui.cs.primary.toArgb()
+            tileFill = ui.pillField.toArgb()
             checkedToBottom = s.checkedToBottom
             restyleTitle(); invalidate()
         }
@@ -142,8 +144,7 @@ fun EditorScreen(
                 }
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                 // the text scrolls in a ScrollView that doesn't clip to its padding, so lines pass behind the Pill (only
-                // the Pill covers content) instead of being cut off above it, and nothing the editor draws (a picture's
-                // frame) leaves the page to sit over the title or its buttons
+                // the Pill covers content) instead of being cut off above it
                 val scroller = remember(editor) {
                     object : android.widget.ScrollView(ctx) {
                         // Android smooth-scrolls the focused view "back on screen" whenever this resizes (that's all
@@ -185,7 +186,19 @@ fun EditorScreen(
             }
         }
         FormatSheet(editor, tick, panel, onClose = { panel = false }, onSize = { sheetPx = it })
+        // pictures and PDFs go into the text at the cursor; the viewer can take one out again (as one undo step)
+        val attacher = com.jlees.minotes.attach.rememberAttacher { uris -> vm.importAttachments(uris) { editor.insertAttachments(it) } }
+        DisposableEffect(editor) {
+            // (what's just been typed or inserted goes to the note first: the viewer finds the attachment there)
+            editor.onAttachmentTap = { file -> editor.flush(); vm.viewing = id to file }
+            vm.removeFromEditor = { file -> editor.removeAttachment(file) }
+            vm.putBackInEditor = { at, a -> editor.putBackAttachment(at, a) }
+            onDispose { vm.removeFromEditor = null; vm.putBackInEditor = null }
+        }
+        // pictures sync brought while the note is open show without reopening it
+        LaunchedEffect(vm.sync.filesArrived) { editor.refreshAttachments() }
         FormatPill(editor, tick, panel, { panel = it }, navDp, imeDp, onSize = { pillPx = it }, onInsertSize = { insertPx = it }, onShrink = onShrink, onShrinkRelease = onShrinkRelease,
+            attacher = attacher,
             hidden = { vm.noteOpen() < 0.999f },
             // measured against the note's own page, so the note growing or shrinking around it doesn't skew it (the
             // page fills the window when open)

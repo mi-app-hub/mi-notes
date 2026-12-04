@@ -1,12 +1,26 @@
-// Notes to and from Markdown, so a note can leave mi. (share, export) and come back in (import) in a format every
-// notes app and text editor reads. What Markdown has no syntax for (underline, colour, highlight) goes out as the
-// small HTML tags Markdown allows (<u>, <mark>, <span style="color">); weights and sizes round to bold and headings.
-// Pure Kotlin, tested in MarkdownTest.
+// Notes to and from Markdown, so a note can leave mi. (share, export), sync with Google Drive and its web app, and come
+// back in (import) in a format every notes app and text editor reads. mi.'s Markdown carries everything the editor can do,
+// so a note edited elsewhere comes back as it was: the text styles as headings (Title "# ", Heading "## ", Subheading
+// "### "), and what Markdown has no syntax for as the small HTML it allows: <u>, a highlight's colour in <mark style>,
+// a colour and a size in one <span style>, and an alignment in <p align> / <hN align>. The web app (web/src/mimd.js)
+// writes and reads exactly the same. Pure Kotlin, tested in MarkdownTest.
 package com.jlees.minotes.notes
 
-private data class Look(val bold: Boolean, val italic: Boolean, val strike: Boolean, val underline: Boolean, val mark: Boolean, val code: Boolean, val color: String?)
+private data class Look(val bold: Boolean, val italic: Boolean, val strike: Boolean, val underline: Boolean, val mark: String?, val code: Boolean, val color: String?, val size: Float?)
 
-/** A note as Markdown: its title as a heading (when it has one), then its body. */
+/**
+ * The editor's text styles (editor/Formatting.kt TextStyle: keep in step) as Markdown headings: a paragraph wholly in one
+ * of these sizes and weights is "# ", "## " or "### ". Any other size stays a size (<span style="font-size">).
+ */
+private val HEADINGS = listOf(Triple("# ", 1.75f, 800), Triple("## ", 1.4f, 700), Triple("### ", 1.15f, 600))
+/** A highlight with no colour given (<mark>, ==text==) is the editor's first highlight, yellow. */
+private const val DEFAULT_MARK = "#FFD43B"
+
+/**
+ * A note as Markdown: its title as a heading (when it has one), then its body. A picture or PDF in it is a line of its
+ * own where it sits, blank lines around it: `![name](attachments/<file>)` for a picture, `[name](attachments/<file>)`
+ * for a PDF. (mi. Notes on the Web writes them the same way, web/src/mimd.js.)
+ */
 fun noteToMarkdown(n: Note): String {
     val body = toMarkdown(n.body)
     // no title, but text that opens with a big heading: an empty heading first, so importing it back doesn't take that
@@ -14,7 +28,10 @@ fun noteToMarkdown(n: Note): String {
     return if (n.title.isNotBlank()) "# ${n.title.trim()}\n\n$body" else if (body.startsWith("# ")) "# \n\n$body" else body
 }
 
-/** [rt] as Markdown. Images become `![](images/<file>)`, as a backup or export folder holds them. */
+/** An attachment's line in a note's Markdown (see [noteToMarkdown]). */
+private val ATTACHMENT_LINE = Regex("!?\\[([^\\]]*)]\\(attachments/([A-Za-z0-9_-]{1,64}\\.(?:jpg|jpeg|png|webp|gif|pdf))\\)", RegexOption.IGNORE_CASE)
+
+/** [rt] as Markdown. */
 fun toMarkdown(rt: RichText): String {
     val text = rt.text
     val out = StringBuilder()
@@ -22,13 +39,14 @@ fun toMarkdown(rt: RichText): String {
     val paras = paragraphs(text)
     paras.forEachIndexed { pi, (s, e) ->
         if (pi > 0) out.append('\n')
-        // a divider stands alone, with blank lines around it (Markdown needs them: a "---" right under a line of text
-        // would turn it into a heading)
-        val block = dividerAt(rt, s, e)
+        // a divider or an attachment stands alone, with blank lines around it (Markdown needs them: a "---" right under a
+        // line of text would turn it into a heading, and a picture would run into the line above)
+        val block = objectAt(rt, s, e)
         if (block != null) {
             if (pi > 0 && paras[pi - 1].let { (ps, pe) -> pe > ps }) out.append('\n')
             out.append(block)
-            if (pi < paras.lastIndex && paras[pi + 1].let { (ns, ne) -> ne > ns }) out.append('\n')
+            // (one blank line between two in a row: the next one puts it before itself)
+            if (pi < paras.lastIndex && paras[pi + 1].let { (ns, ne) -> ne > ns && objectAt(rt, ns, ne) == null }) out.append('\n')
             numbers.fill(0)
             return@forEachIndexed
         }
@@ -53,18 +71,29 @@ fun toMarkdown(rt: RichText): String {
         val level = (para?.level ?: 0).coerceIn(0, 7)
         if (kind == ListKind.NUMBER) { numbers[level]++; for (l in level + 1 until 8) numbers[l] = 0 } else numbers.fill(0)
         // a paragraph all in one large size reads as a heading
+        // a paragraph all in one of the text styles (Title, Heading, Subheading) reads as a heading
         val size = rt.spans.filter { it.type == SpanType.SIZE && it.start <= s && it.end >= e && e > s }.maxOfOrNull { it.value.toFloatOrNull() ?: 1f } ?: 1f
-        val heading = when { kind != ListKind.NONE -> ""; size >= 1.9f -> "# "; size >= 1.4f -> "## "; size >= 1.2f -> "### "; else -> "" }
-        out.append(when (kind) {
-            ListKind.NONE -> heading
-            ListKind.BULLET -> "  ".repeat(level) + "- "
-            ListKind.NUMBER -> "   ".repeat(level) + "${numbers[level]}. "
-            ListKind.CHECK -> "  ".repeat(level) + if (para?.checked == true) "- [x] " else "- [ ] "
-        })
-        out.append(inlineMarkdown(rt, s, e, escapeStart = kind == ListKind.NONE && heading.isEmpty(), inHeading = heading.isNotEmpty()))
+        val weight = rt.spans.filter { it.type == SpanType.WEIGHT && it.start <= s && it.end >= e && e > s }.maxOfOrNull { it.value.toIntOrNull() ?: 400 } ?: 400
+        val heading = if (kind != ListKind.NONE) "" else HEADINGS.firstOrNull { (_, sz, w) -> kotlin.math.abs(size - sz) < 0.01f && weight == w }?.first ?: ""
+        // its alignment, when it's centred or to the end (not for list items, which Markdown can't align)
+        val align = if (kind != ListKind.NONE) null else rt.spans.firstOrNull { it.type == SpanType.ALIGN && it.start <= s && it.end >= s }?.value?.let { if (it == "center") "center" else "right" }
+        val inline = inlineMarkdown(rt, s, e, escapeStart = kind == ListKind.NONE && heading.isEmpty() && align == null, inHeading = heading.isNotEmpty())
+        if (align != null) {
+            // <p align="center">…</p>, or for a heading <h2 align="center">…</h2>
+            val tag = if (heading.isEmpty()) "p" else "h${heading.trim().length}"
+            out.append("<$tag align=\"$align\">").append(inline).append("</$tag>")
+        } else {
+            out.append(when (kind) {
+                ListKind.NONE -> heading
+                ListKind.BULLET -> "  ".repeat(level) + "- "
+                ListKind.NUMBER -> "   ".repeat(level) + "${numbers[level]}. "
+                ListKind.CHECK -> "  ".repeat(level) + if (para?.checked == true) "- [x] " else "- [ ] "
+            })
+            out.append(inline)
+        }
         // Markdown runs lines of one paragraph together: end plain lines with a hard break, unless a blank line follows
         // (not after a heading, nor before a list item, which start lines of their own)
-        if (kind == ListKind.NONE && heading.isEmpty() && e < text.length && nextKind == kindHere) {
+        if (kind == ListKind.NONE && heading.isEmpty() && align == null && e < text.length && nextKind == kindHere) {
             val ns = e + 1; val ne = text.indexOf('\n', ns).let { if (it < 0) text.length else it }
             val nextIsList = rt.spans.any { it.type == SpanType.PARA && it.start <= ns && it.end >= ns && !it.value.equals("none", true) }
             if (ne > ns && !nextIsList) out.append("  ")
@@ -75,10 +104,11 @@ fun toMarkdown(rt: RichText): String {
     return out.toString()
 }
 
-/** The paragraph [s]..[e] as a Markdown divider, when it's one (a placeholder of its own); else null. */
-private fun dividerAt(rt: RichText, s: Int, e: Int): String? {
-    if (e != s + 1 || rt.text[s] != IMAGE_CHAR) return null
-    return if (rt.spans.any { it.start == s && it.type == SpanType.DIVIDER }) "---" else null
+/** The paragraph [s]..[e] as Markdown's divider or an attachment's line, when it's one (a placeholder of its own); else null. */
+private fun objectAt(rt: RichText, s: Int, e: Int): String? {
+    if (e != s + 1 || rt.text[s] != OBJECT_CHAR) return null
+    val sp = rt.spans.firstOrNull { it.start == s && (it.type == SpanType.DIVIDER || it.type == SpanType.ATTACHMENT) } ?: return null
+    return if (sp.type == SpanType.DIVIDER) "---" else (if (sp.value.endsWith(".pdf", true)) "" else "!") + "[${sp.name}](attachments/${sp.value})"
 }
 
 /** The block (quote, code, callout) the paragraph starting at [s] is, or null. */
@@ -90,23 +120,20 @@ private fun inlineMarkdown(rt: RichText, s: Int, e: Int, escapeStart: Boolean, i
         val weight = rt.spans.filter { it.type == SpanType.WEIGHT && it.start <= i && it.end > i }.maxOfOrNull { it.value.toIntOrNull() ?: 400 } ?: 400
         return Look(
             bold = weight >= 600 && !inHeading, italic = has(SpanType.ITALIC), strike = has(SpanType.STRIKE), underline = has(SpanType.UNDERLINE),
-            mark = has(SpanType.HIGHLIGHT), code = rt.spans.any { it.type == SpanType.FONT && it.value == "mono" && it.start <= i && it.end > i },
-            color = rt.spans.lastOrNull { it.type == SpanType.COLOR && it.start <= i && it.end > i }?.value,
+            mark = rt.spans.lastOrNull { it.type == SpanType.HIGHLIGHT && it.start <= i && it.end > i }?.value?.uppercase(),
+            code = rt.spans.any { it.type == SpanType.FONT && it.value == "mono" && it.start <= i && it.end > i },
+            color = rt.spans.lastOrNull { it.type == SpanType.COLOR && it.start <= i && it.end > i }?.value?.uppercase(),
+            // a heading's own size is its "#": only a size of its own (a word made bigger) is written out
+            size = if (inHeading) null else rt.spans.lastOrNull { it.type == SpanType.SIZE && it.start <= i && it.end > i }?.value?.toFloatOrNull()?.takeIf { kotlin.math.abs(it - 1f) > 0.001f },
         )
     }
     val sb = StringBuilder()
     var i = s
     while (i < e) {
-        if (rt.text[i] == IMAGE_CHAR) {
-            // a resized picture keeps its size as an <img> tag (Markdown's own syntax has none)
-            rt.spans.firstOrNull { it.type == SpanType.IMAGE && it.start == i }?.let {
-                sb.append(if (it.width in 1..99) "<img src=\"images/${it.value}\" width=\"${it.width}%\">" else "![](images/${it.value})")
-            }
-            i++; continue
-        }
+        if (rt.text[i] == OBJECT_CHAR) { i++; continue }
         val look = lookAt(i)
         var j = i + 1
-        while (j < e && rt.text[j] != IMAGE_CHAR && lookAt(j) == look) j++
+        while (j < e && rt.text[j] != OBJECT_CHAR && lookAt(j) == look) j++
         val raw = rt.text.substring(i, j)
         var run = if (look.code) raw.replace("`", "'") else escape(raw, atLineStart = escapeStart && i == s)
         // markers hug the words: spaces at a run's ends stay outside them
@@ -118,8 +145,10 @@ private fun inlineMarkdown(rt: RichText, s: Int, e: Int, escapeStart: Boolean, i
             if (look.bold) run = "**$run**"
             if (look.strike) run = "~~$run~~"
             if (look.underline) run = "<u>$run</u>"
-            if (look.mark) run = "<mark>$run</mark>"
-            if (look.color != null) run = "<span style=\"color:${look.color}\">$run</span>"
+            if (look.mark != null) run = if (look.mark == DEFAULT_MARK) "<mark>$run</mark>" else "<mark style=\"background:${look.mark}\">$run</mark>"
+            // a colour and a size share one <span>, so the tags never nest (and read back simply)
+            val style = listOfNotNull(look.color?.let { "color:$it" }, look.size?.let { "font-size:${trimFloat(it)}em" }).joinToString(";")
+            if (style.isNotEmpty()) run = "<span style=\"$style\">$run</span>"
         }
         sb.append(lead).append(run).append(if (run.isEmpty()) "" else trail)
         i = j
@@ -127,10 +156,13 @@ private fun inlineMarkdown(rt: RichText, s: Int, e: Int, escapeStart: Boolean, i
     return sb.toString()
 }
 
+/** A size as Markdown writes it: "1.3", "2" (no trailing zeros). */
+private fun trimFloat(f: Float): String = (Math.round(f * 1000) / 1000.0).toString().removeSuffix(".0")
+
 private fun escape(s: String, atLineStart: Boolean): String {
     val b = StringBuilder()
     for (c in s) { if (c in "\\*_~`<[") b.append('\\'); b.append(c) }
-    // a line starting "#", "-", "+" or "1." would turn into a heading or list
+    // a line starting "# ", "- ", "+ " or "1. " would turn into a heading or list ("#tag" stays as it is: it's a tag)
     // (or, a line of "---", a divider; one starting ">" or "```", a quote or code)
     if (atLineStart && MARKDOWN_START.containsMatchIn(b)) b.insert(0, '\\')
     return b.toString()
@@ -180,9 +212,10 @@ fun fromMarkdown(md: String): RichText {
             if (k < all.size && all[k].isBlank() && k + 1 < all.size) k++
             continue
         }
-        if (DIVIDER_LINE.matches(t)) {
+        val attachment = ATTACHMENT_LINE.matchEntire(t)
+        if (DIVIDER_LINE.matches(t) || attachment != null) {
             if ((lines.lastOrNull() as? Line)?.let { it.text.isEmpty() && it.block == null } == true) lines.removeAt(lines.lastIndex)
-            lines += Span(0, 0, SpanType.DIVIDER)
+            lines += if (attachment != null) Span(0, 0, SpanType.ATTACHMENT, attachment.groupValues[2], name = attachment.groupValues[1]) else Span(0, 0, SpanType.DIVIDER)
             k++
             if (k < all.size && all[k].isBlank()) k++
             continue
@@ -191,7 +224,7 @@ fun fromMarkdown(md: String): RichText {
     }
     lines.forEachIndexed { li, item ->
         if (li > 0) text.append('\n')
-        if (item is Span) { spans += item.copy(start = text.length, end = text.length + 1); text.append(IMAGE_CHAR); return@forEachIndexed }
+        if (item is Span) { spans += item.copy(start = text.length, end = text.length + 1); text.append(OBJECT_CHAR); return@forEachIndexed }
         val ln = item as Line
         val lineStart = text.length
         if (ln.raw) { text.append(ln.text); spans += Span(lineStart, text.length, SpanType.BLOCK, ln.block!!); return@forEachIndexed }
@@ -199,25 +232,35 @@ fun fromMarkdown(md: String): RichText {
         var line = rawLine.removeSuffix("  ")
         val indent = line.takeWhile { it == ' ' }.length
         line = line.trimStart(' ')
-        var heading = 0f
+        var heading = 0
+        var align: String? = null
+        ALIGNED.matchEntire(line)?.let { m ->
+            // <p align="center">…</p> / <h2 align="right">…</h2>
+            align = if (m.groupValues[3] == "center") "center" else "end"
+            heading = m.groupValues[2].toIntOrNull() ?: 0
+            line = m.groupValues[4]
+        }
         var para: Span? = null
         val level = (indent / 2).coerceAtMost(6)
-        CHECK_ITEM.find(line)?.let { m ->
+        if (align == null) CHECK_ITEM.find(line)?.let { m ->
             para = Span(0, 0, SpanType.PARA, "check", level, checked = m.groupValues[1] != " "); line = line.substring(m.range.last + 1)
         } ?: BULLET_ITEM.find(line)?.let { m ->
             para = Span(0, 0, SpanType.PARA, "bullet", level); line = line.substring(m.range.last + 1)
         } ?: NUMBER_ITEM.find(line)?.let { m ->
             para = Span(0, 0, SpanType.PARA, "number", (indent / 3).coerceAtMost(6)); line = line.substring(m.range.last + 1)
         } ?: HEADING.find(line)?.let { m ->
-            heading = when (m.groupValues[1].length) { 1 -> 2f; 2 -> 1.5f; else -> 1.25f }; line = line.substring(m.range.last + 1)
+            heading = m.groupValues[1].length.coerceAtMost(3); line = line.substring(m.range.last + 1)
         }
         parseInline(line, text, spans)
         val lineEnd = text.length
         para?.let { spans += it.copy(start = lineStart, end = lineEnd) }
         ln.block?.let { spans += Span(lineStart, lineEnd, SpanType.BLOCK, it) }
-        if (heading > 0f && lineEnd > lineStart) {
-            spans += Span(lineStart, lineEnd, SpanType.SIZE, heading.toString())
-            spans += Span(lineStart, lineEnd, SpanType.WEIGHT, if (heading >= 2f) "800" else "700")
+        align?.let { spans += Span(lineStart, lineEnd, SpanType.ALIGN, it) }
+        // "# ", "## ", "### ": the text styles Title, Heading and Subheading
+        if (heading > 0 && lineEnd > lineStart) {
+            val (_, size, weight) = HEADINGS[heading - 1]
+            spans += Span(lineStart, lineEnd, SpanType.SIZE, size.toString())
+            spans += Span(lineStart, lineEnd, SpanType.WEIGHT, weight.toString())
         }
     }
     return RichText(text.toString(), spans)
@@ -225,12 +268,14 @@ fun fromMarkdown(md: String): RichText {
 
 // what a line starts with, in Markdown (built once: an import or export runs them on every line)
 /** A start a plain line must not have, or it would read back as Markdown: a heading, a list, a divider, a quote, code. */
-private val MARKDOWN_START = Regex("^(#|[-+] |\\d+\\. |-{3,}$|\\*{3,}$|_{3,}$|>|```)")
+private val MARKDOWN_START = Regex("^(#{1,6}( |$)|[-+] |\\d+\\. |-{3,}$|\\*{3,}$|_{3,}$|>|```)")
 private val CHECK_ITEM = Regex("^[-*+] \\[([ xX])] ")
 private val BULLET_ITEM = Regex("^[-*+] ")
 private val NUMBER_ITEM = Regex("^\\d+[.)] ")
 private val HEADING = Regex("^(#{1,6}) ")
 private val DIVIDER_LINE = Regex("^(-{3,}|\\*{3,}|_{3,})$")
+/** A paragraph or heading with its alignment: <p align="center">…</p>, <h2 align="right">…</h2>. */
+private val ALIGNED = Regex("^<(p|h([1-3])) align=\"(center|right)\">(.*)</(?:p|h[1-3])>$")
 /** A GitHub alert's first line ("> [!NOTE]", or TIP, IMPORTANT, WARNING, CAUTION): a callout. */
 private val CALLOUT_LINE = Regex("^>\\s*\\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)]\\s*$", RegexOption.IGNORE_CASE)
 
@@ -245,10 +290,16 @@ private val INLINE = listOf(
     Regex("(?<![\\w])_(.+?)_(?![\\w])") to { s: Int, e: Int -> listOf(Span(s, e, SpanType.ITALIC)) },
     Regex("`(.+?)`") to { s: Int, e: Int -> listOf(Span(s, e, SpanType.FONT, "mono")) },
     Regex("<u>(.+?)</u>") to { s: Int, e: Int -> listOf(Span(s, e, SpanType.UNDERLINE)) },
-    Regex("<mark>(.+?)</mark>") to { s: Int, e: Int -> listOf(Span(s, e, SpanType.HIGHLIGHT, "#FFD43B")) },
-    Regex("==(.+?)==") to { s: Int, e: Int -> listOf(Span(s, e, SpanType.HIGHLIGHT, "#FFD43B")) },
+    Regex("<mark>(.+?)</mark>") to { s: Int, e: Int -> listOf(Span(s, e, SpanType.HIGHLIGHT, DEFAULT_MARK)) },
+    Regex("==(.+?)==") to { s: Int, e: Int -> listOf(Span(s, e, SpanType.HIGHLIGHT, DEFAULT_MARK)) },
 )
-private val COLOR_TAG = Regex("<span style=\"color:\\s*(#[0-9A-Fa-f]{6})\">(.+?)</span>")
+/** <span style="color:#RRGGBB;font-size:1.3em">, either or both; <mark style="background:#RRGGBB">. */
+private val STYLE_TAG = Regex("<(span|mark) style=\"([^\"]*)\">(.+?)</\\1>")
+private val STYLE_COLOR = Regex("(?:^|;)\\s*(color|background):\\s*(#[0-9A-Fa-f]{6})")
+/** The sizes the size box offers (9 to 68 pt, the page's text being 17): a size read from a file stays inside them. */
+private const val MIN_SIZE = 9f / 17
+private const val MAX_SIZE = 4f
+private val STYLE_SIZE = Regex("(?:^|;)\\s*font-size:\\s*([0-9.]+)em")
 private val IMAGE_MD = Regex("!\\[([^\\]]*)]\\([^)]*\\)")
 
 /** Appends [s] to [out] without its inline markers, adding a span for each. Nested markers are read recursively. */
@@ -259,7 +310,7 @@ private fun parseInline(s: String, out: StringBuilder, spans: MutableList<Span>)
         // the earliest marker from here (ties: the order of INLINE, so ** wins over *)
         var best: Pair<MatchResult, ((Int, Int) -> List<Span>)?>? = null
         for ((re, make) in INLINE) re.find(s, i)?.let { m -> if (best == null || m.range.first < best!!.first.range.first) best = m to make }
-        COLOR_TAG.find(s, i)?.let { m -> if (best == null || m.range.first < best!!.first.range.first) best = m to null }
+        STYLE_TAG.find(s, i)?.let { m -> if (best == null || m.range.first < best!!.first.range.first) best = m to null }
         IMAGE_MD.find(s, i)?.let { m -> if (best == null || m.range.first < best!!.first.range.first) best = m to null }
         val b = best
         val nextEscape = s.indexOf('\\', i).let { if (it < 0) s.length else it }
@@ -272,7 +323,12 @@ private fun parseInline(s: String, out: StringBuilder, spans: MutableList<Span>)
         val start = out.length
         when {
             m.value.startsWith("![") -> out.append(m.groupValues[1]) // images aren't carried in: their alt text stays
-            make == null -> { parseInline(m.groupValues[2], out, spans); spans += Span(start, out.length, SpanType.COLOR, m.groupValues[1].uppercase()) }
+            make == null -> {
+                parseInline(m.groupValues[3], out, spans)
+                val style = m.groupValues[2]
+                STYLE_COLOR.find(style)?.let { c -> spans += Span(start, out.length, if (m.groupValues[1] == "mark") SpanType.HIGHLIGHT else SpanType.COLOR, c.groupValues[2].uppercase()) }
+                if (m.groupValues[1] == "span") STYLE_SIZE.find(style)?.groupValues?.get(1)?.toFloatOrNull()?.takeIf { it > 0f }?.coerceIn(MIN_SIZE, MAX_SIZE)?.let { spans += Span(start, out.length, SpanType.SIZE, it.toString()) }
+            }
             else -> { parseInline(m.groupValues[1], out, spans); spans += make(start, out.length) }
         }
         i = m.range.last + 1

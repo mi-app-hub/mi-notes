@@ -107,7 +107,9 @@ fun uniformCardHeight(previewLines: Int) = (98 + previewLines * 18).dp
 
 /** A grid card. [lifted]: being dragged (it rises a little). [uniform]: the clean grid's fixed height, preview cut to fit. */
 @Composable
-fun NoteCardView(n: Note, previewLines: Int, showDate: Boolean, lifted: Boolean, pressed: Boolean, folderName: String?, gestures: Modifier, uniform: Boolean = false) {
+fun NoteCardView(n: Note, previewLines: Int, showDate: Boolean, lifted: Boolean, pressed: Boolean, folderName: String?, gestures: Modifier, uniform: Boolean = false,
+    /** The note's first attachment across the card's top (attach/CardAttachment), when it has one. */
+    attachments: (@Composable () -> Unit)? = null) {
     val ui = LocalUi.current
     val scale by animateFloatAsState(if (lifted) 1.02f else if (pressed) 0.97f else 1f, Motion.fastSpatial(), label = "card")
     val title = cardTitle(n)
@@ -121,11 +123,13 @@ fun NoteCardView(n: Note, previewLines: Int, showDate: Boolean, lifted: Boolean,
             .then(if (uniform) Modifier.height(uniformCardHeight(previewLines)) else Modifier)
             .background(noteCard(n.color))
             .then(gestures)
-            .semantics(mergeDescendants = true) {}
-            .padding(16.dp),
+            .semantics(mergeDescendants = true) {},
     ) {
-        if (title != null || n.pinned) Row(verticalAlignment = Alignment.Top) {
+        if (attachments != null) attachments()
+        Column(Modifier.padding(16.dp).then(if (uniform) Modifier.weight(1f) else Modifier)) {
+        if (title != null || n.pinned || n.locked) Row(verticalAlignment = Alignment.Top) {
             Txt(title ?: "", 16f, ui.cs.onSurface, ui.bold, Modifier.weight(1f), maxLines = 2)
+            if (n.locked) Sym("lock", 16f, ui.cs.onSurfaceVariant, Modifier.padding(start = 6.dp, top = 2.dp))
             if (n.pinned) Sym("keep", 16f, ui.cs.primary, Modifier.padding(start = 6.dp, top = 2.dp))
         }
         val top = if (title != null || n.pinned) 6.dp else 0.dp
@@ -134,16 +138,23 @@ fun NoteCardView(n: Note, previewLines: Int, showDate: Boolean, lifted: Boolean,
             val lineH = with(androidx.compose.ui.platform.LocalDensity.current) { 18.sp.toDp() }
             Txt(lines.joinToString("\n"), 13f, ui.cs.onSurfaceVariant, ui.regular, maxLines = (maxHeight / lineH).toInt().coerceAtLeast(1), lineHeight = 18f)
         } else if (lines.isNotEmpty()) Txt(lines.joinToString("\n"), 13f, ui.cs.onSurfaceVariant, ui.regular, Modifier.padding(top = top), maxLines = previewMax, lineHeight = 18f)
-        if (n.body.images.isNotEmpty() && lines.isEmpty()) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Sym("image", 16f, ui.cs.onSurfaceVariant, Modifier.padding(end = 6.dp)); Txt(if (n.body.images.size == 1) "1 picture" else "${n.body.images.size} pictures", 13f, ui.cs.onSurfaceVariant, ui.regular)
-        }
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        // a reminder still to ring, first, in the accent
+        val remind = n.reminder?.let { r -> com.jlees.minotes.notes.nextTime(r, System.currentTimeMillis())?.let { com.jlees.minotes.remind.reminderLabel(ctx, it) } }
         val meta = listOfNotNull(
             if (showDate) shortDate(n.edited) else null,
             progress?.let { (d, t) -> "$d/$t done" },
             folderName,
         )
         if (uniform && lines.isEmpty()) Spacer(Modifier.weight(1f)) // the date sits at the bottom of every card alike (the preview fills down to it)
-        if (meta.isNotEmpty()) Txt(meta.joinToString(" · "), 12f, ui.cs.onSurfaceVariant.copy(alpha = 0.8f), ui.semibold, Modifier.padding(top = 10.dp), maxLines = 1)
+        if (meta.isNotEmpty() || remind != null) Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (remind != null) {
+                Sym("notifications", 13f, ui.cs.primary, Modifier.padding(end = 3.dp))
+                Txt(remind + if (meta.isNotEmpty()) " · " else "", 12f, ui.cs.primary, ui.semibold, maxLines = 1)
+            }
+            if (meta.isNotEmpty()) Txt(meta.joinToString(" · "), 12f, ui.cs.onSurfaceVariant.copy(alpha = 0.8f), ui.semibold, maxLines = 1)
+        }
+        }
     }
 }
 
@@ -171,6 +182,7 @@ fun NoteRowView(n: Note, showDate: Boolean, lifted: Boolean, pressed: Boolean, g
                 if (sub != null) Txt(sub, 12f, ui.cs.onSurfaceVariant, ui.regular, maxLines = 1)
             }
         }
+        if (n.locked) Sym("lock", 18f, ui.cs.onSurfaceVariant, Modifier.padding(start = 8.dp))
         if (n.pinned) Sym("keep", 18f, ui.cs.primary, Modifier.padding(start = 8.dp))
     }
 }

@@ -1,5 +1,5 @@
 // The notes and folders: one store for both, since folders exist only to hold notes. Saved as notes.json and
-// folders.json; images live as files in images/ (NoteImages).
+// folders.json.
 package com.jlees.minotes.notes
 
 import androidx.compose.runtime.getValue
@@ -46,17 +46,21 @@ class NotesStore(private val store: JsonStore) {
         if (it.title == title && it.body == body) it else it.copy(title = title, body = body, edited = System.currentTimeMillis())
     }
 
+    /** [n] in place of the note with its id, where that note is in the list (sync bringing a note in step). */
+    fun replace(n: Note) = update(n.id) { n }
     fun setPinned(id: String, pinned: Boolean) = update(id) { it.copy(pinned = pinned) }
     fun setColor(id: String, color: NoteColor) = update(id) { it.copy(color = color) }
+    fun setReminder(id: String, reminder: Reminder?) = update(id) { it.copy(reminder = reminder) }
+    fun setLocked(id: String, locked: Boolean) = update(id) { it.copy(locked = locked) }
     fun rename(id: String, title: String) = update(id) { it.copy(title = title.trim(), edited = System.currentTimeMillis()) }
     fun move(id: String, folder: String?) = update(id) { it.copy(folder = folder) }
 
     /** To Recently Deleted (pins come off: a restored note comes back unpinned). */
     fun delete(id: String) = update(id) { it.copy(deletedAt = System.currentTimeMillis(), pinned = false) }
     fun restore(id: String) = update(id) { it.copy(deletedAt = null) }
-    /** Gone for good. Returns the images it used, for the caller to remove. */
-    fun deleteForever(id: String): List<String> { val imgs = get(id)?.body?.images.orEmpty(); notes = notes.filterNot { it.id == id }; return imgs }
-    fun emptyTrash(): List<String> { val gone = notes.filter { it.deletedAt != null }; notes = notes - gone.toSet(); return gone.flatMap { it.body.images } }
+    /** Gone for good. */
+    fun deleteForever(id: String) { notes = notes.filterNot { it.id == id } }
+    fun emptyTrash() { notes = notes.filter { it.deletedAt == null } }
 
     /** Lets go of notes deleted more than [keepDays] ago (Keep Deleted Notes was shortened). */
     fun purge(keepDays: Int, now: Long = System.currentTimeMillis()) { notes = purgeExpired(notes, now, keepDays) }

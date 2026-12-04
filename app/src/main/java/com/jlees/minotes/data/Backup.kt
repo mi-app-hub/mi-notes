@@ -1,13 +1,12 @@
-// Backup and restore: one .minotesdata file, a zip holding data.json ({settings, notes, folders}) and images/ (the
-// pictures in notes). No cloud, no account: the user puts the file wherever they like. Unknown keys are ignored, so an
-// older app reads a newer backup. Markdown export writes each note as a .md file (plus images/) in a zip.
+// Backup and restore: one .minotesdata file, a zip holding data.json ({settings, notes, folders}) and attachments/ (the
+// notes' pictures and PDFs). No cloud, no account: the user puts the file wherever they like. Unknown keys are ignored,
+// so an older app reads a newer backup. Markdown export writes each note as a .md file in a zip, attachments beside them.
 package com.jlees.minotes.data
 
 import android.content.Context
 import android.net.Uri
 import com.jlees.minotes.notes.Folder
 import com.jlees.minotes.notes.Note
-import com.jlees.minotes.notes.NoteImages
 import com.jlees.minotes.notes.displayTitle
 import com.jlees.minotes.notes.noteToMarkdown
 import kotlinx.serialization.Serializable
@@ -28,25 +27,25 @@ object DataTransfer {
         ctx.contentResolver.openOutputStream(uri)?.use { out ->
             ZipOutputStream(out).use { zip ->
                 zip.putNextEntry(ZipEntry("data.json")); zip.write(json.encodeToJsonElement(backup).toString().toByteArray()); zip.closeEntry()
-                writeImages(ctx, zip, backup.notes)
+                writeAttachments(ctx, zip, backup.notes)
             }
         } ?: throw ImportError("Couldn't Save", "The file couldn't be opened.")
     }
 
-    /** Reads a .minotes file; its pictures are copied into the app's images straight away (they're named uniquely). */
+    /** Reads a .minotesdata file; its attachments are copied in straight away (their names are unique ids). */
     fun import(ctx: Context, uri: Uri): Backup {
         var raw: ByteArray? = null
         ctx.contentResolver.openInputStream(uri)?.use { input ->
             ZipInputStream(input).use { zip ->
                 while (true) {
                     val e = zip.nextEntry ?: break
-                    val name = e.name.substringAfterLast('/')
+                    val name = e.name.removePrefix("attachments/")
                     when {
                         e.name == "data.json" -> raw = java.io.ByteArrayOutputStream().also { zip.copyCapped(it, MAX_DATA) }.toByteArray()
-                        // only plain names: never a path that could climb out of the images folder
-                        e.name.startsWith("images/") && name.isNotEmpty() && !name.startsWith(".") && name == e.name.removePrefix("images/") -> {
-                            val f = NoteImages.file(ctx, name)
-                            runCatching { f.writeSynced { zip.copyCapped(it, MAX_PICTURE) } }.onFailure { f.delete(); throw it }
+                        // only a name of ours: never a path that could climb out of the attachments folder
+                        e.name.startsWith("attachments/") && com.jlees.minotes.attach.isSafeName(name) -> {
+                            val f = java.io.File(com.jlees.minotes.attach.Attachments.dir(ctx), name)
+                            runCatching { f.writeSynced { zip.copyCapped(it, com.jlees.minotes.attach.Attachments.MAX_PDF) } }.onFailure { f.delete(); throw it }
                         }
                     }
                 }
@@ -59,7 +58,7 @@ object DataTransfer {
         return Backup(b.settings.sanitized().migrated(), b.notes.filter { it.id.isNotBlank() }, b.folders.filter { it.id.isNotBlank() })
     }
 
-    /** Every note as Markdown, one .md file each (in a folder per mi. folder), with their pictures in images/. */
+    /** Every note as Markdown, one .md file each (in a folder per mi. folder), their attachments in attachments/. */
     fun exportMarkdown(ctx: Context, uri: Uri, notes: List<Note>, folders: List<Folder>) {
         ctx.contentResolver.openOutputStream(uri)?.use { out ->
             ZipOutputStream(out).use { zip ->
@@ -69,26 +68,24 @@ object DataTransfer {
                     var name = folder + safeName(displayTitle(n))
                     var k = 2
                     while (!used.add(name.lowercase())) name = folder + safeName(displayTitle(n)) + " ${k++}"
-                    // a note in a folder reaches the shared images/ one level up
-                    val md = noteToMarkdown(n).let { if (folder.isEmpty()) it else it.replace("](images/", "](../images/") }
+                    // a note in a folder reaches the shared attachments/ one level up
+                    val md = noteToMarkdown(n).let { if (folder.isEmpty()) it else it.replace("](attachments/", "](../attachments/") }
                     zip.putNextEntry(ZipEntry("$name.md")); zip.write(md.toByteArray()); zip.closeEntry()
                 }
-                writeImages(ctx, zip, notes)
+                writeAttachments(ctx, zip, notes)
             }
         } ?: throw ImportError("Couldn't Save", "The file couldn't be opened.")
     }
 
-    private fun writeImages(ctx: Context, zip: ZipOutputStream, notes: List<Note>) {
-        for (img in notes.flatMap { it.body.images }.toSet()) {
-            val f = NoteImages.file(ctx, img)
-            if (!f.exists()) continue
-            zip.putNextEntry(ZipEntry("images/$img")); f.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
+    private fun writeAttachments(ctx: Context, zip: ZipOutputStream, notes: List<Note>) {
+        for (a in notes.flatMap { it.attachments }.distinctBy { it.file }) {
+            val f = com.jlees.minotes.attach.Attachments.file(ctx, a)?.takeIf { it.exists() } ?: continue
+            zip.putNextEntry(ZipEntry("attachments/${a.file}")); f.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
         }
     }
 
     // a backup is a file from anywhere: what's in it is read only up to sizes no real one comes near
     private const val MAX_DATA = 64L shl 20     // 64 MB of notes
-    private const val MAX_PICTURE = 32L shl 20  // 32 MB a picture
     /** Import Notes: a text or Markdown file up to this becomes a note; past it, it's a log or a disk image, not a note. */
     const val MAX_NOTE_FILE = 2L shl 20         // 2 MB
 

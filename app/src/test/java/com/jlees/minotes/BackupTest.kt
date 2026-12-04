@@ -11,13 +11,11 @@ import com.jlees.minotes.data.Settings
 import com.jlees.minotes.data.ThemeMode
 import com.jlees.minotes.notes.Folder
 import com.jlees.minotes.notes.Note
-import com.jlees.minotes.notes.NoteImages
 import com.jlees.minotes.notes.RichText
 import com.jlees.minotes.notes.Span
 import com.jlees.minotes.notes.SpanType
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,17 +38,14 @@ class BackupTest {
     }
 
     @Test fun aBackupComesBackAsItWent() {
-        NoteImages.file(ctx, "pic.jpg").writeBytes(byteArrayOf(1, 2, 3))
-        val note = Note("n1", "Title", RichText("x￼", listOf(Span(1, 2, SpanType.IMAGE, "pic.jpg"))), folder = "f1", created = 1, edited = 2)
+        val note = Note("n1", "Title", RichText("bold", listOf(Span(0, 4, SpanType.WEIGHT, "700"))), folder = "f1", created = 1, edited = 2)
         val out = file("b.minotesdata")
         DataTransfer.exportTo(ctx, Uri.fromFile(out), Backup(Settings(themeMode = ThemeMode.LIGHT), listOf(note), listOf(Folder("f1", "Work"))))
-        NoteImages.file(ctx, "pic.jpg").delete()
 
         val back = DataTransfer.import(ctx, Uri.fromFile(out))
         assertEquals(listOf(note), back.notes)
         assertEquals(listOf(Folder("f1", "Work")), back.folders)
         assertEquals(ThemeMode.LIGHT, back.settings.themeMode)
-        assertArrayEquals(byteArrayOf(1, 2, 3), NoteImages.file(ctx, "pic.jpg").readBytes()) // its picture came back too
     }
 
     @Test fun importedSettingsAreRepairedAndUpgraded() {
@@ -58,16 +53,6 @@ class BackupTest {
         val back = DataTransfer.import(ctx, zip("data.json" to """{"settings":{"cornerRadius":5,"layout":"grid","settingsVersion":0}}""".toByteArray()))
         assertEquals(28, back.settings.cornerRadius)
         assertEquals(NotesLayout.GRID, back.settings.layout)
-    }
-
-    @Test fun aPictureCantBeWrittenOutsideTheImagesFolder() {
-        DataTransfer.import(ctx, zip(
-            "data.json" to "{}".toByteArray(),
-            "images/../evil.txt" to "x".toByteArray(),
-            "images/.hidden" to "x".toByteArray(),
-        ))
-        assertFalse(File(ctx.filesDir, "evil.txt").exists())
-        assertFalse(File(NoteImages.dir(ctx), ".hidden").exists())
     }
 
     @Test fun somethingThatIsntABackupIsSaidSo() {
@@ -87,5 +72,19 @@ class BackupTest {
         assertEquals("# Groceries\n- Milk", DataTransfer.readTextCapped(ctx, Uri.fromFile(small)))
         val big = file("huge.log").apply { writeBytes(ByteArray(5000)) }
         assertEquals(null, DataTransfer.readTextCapped(ctx, Uri.fromFile(big), max = 4096))
+    }
+
+    @Test fun attachmentsGoWithTheBackupAndNoPathClimbsOut() {
+        val dir = com.jlees.minotes.attach.Attachments.dir(ctx)
+        File(dir, "abc123.pdf").writeBytes(byteArrayOf(1, 2, 3))
+        val note = Note("n1", "Title", RichText("\uFFFC", listOf(Span(0, 1, SpanType.ATTACHMENT, "abc123.pdf", name = "Tickets.pdf"))))
+        val out = file("a.minotesdata")
+        DataTransfer.exportTo(ctx, Uri.fromFile(out), Backup(notes = listOf(note)))
+        File(dir, "abc123.pdf").delete()
+        assertEquals(listOf(note), DataTransfer.import(ctx, Uri.fromFile(out)).notes)
+        assertEquals(listOf<Byte>(1, 2, 3), File(dir, "abc123.pdf").readBytes().toList()) // its file came back too
+        // a crafted backup can't write outside the folder, or a name that isn't one of ours
+        DataTransfer.import(ctx, zip("data.json" to "{}".toByteArray(), "attachments/../evil.txt" to "x".toByteArray(), "attachments/.hidden.pdf" to "x".toByteArray()))
+        assertTrue(!File(ctx.filesDir, "evil.txt").exists() && !File(dir, ".hidden.pdf").exists())
     }
 }

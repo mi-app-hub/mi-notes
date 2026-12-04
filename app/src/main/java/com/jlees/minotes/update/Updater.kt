@@ -1,6 +1,6 @@
 // App updates from GitHub releases: a quiet check at launch (at most every 12 hours), a manual check from
 // Settings › About, and the offer to install a new version. An update replaces the app only: Android keeps its data
-// (notes, folders, pictures, settings), since it's the same app signed with the same key.
+// (notes, folders, settings), since it's the same app signed with the same key.
 package com.jlees.minotes.update
 
 import android.app.Application

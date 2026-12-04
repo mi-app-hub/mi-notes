@@ -24,7 +24,7 @@
   <img src="docs/public/images/format.jpg" width="240" alt="The Aa panel: styles, sizes, colours, alignment and lists" />
 </p>
 
-**mi. Notes** is a notes app that stays out of your way. Your notes sit in folders on one calm page, with a Pill at the bottom to search them, start a new one, and swipe to Settings or Recently Deleted. Write with real formatting and lists that behave, pin what matters, and hold a note to drag it where you want it. Everything stays on your phone, in a plain format you can back up, export as Markdown, and take anywhere.
+**mi. Notes** is a notes app that stays out of your way. Your notes sit in folders on one calm page, with a Pill at the bottom to search them, start a new one, and swipe to Settings or Recently Deleted. Write with real formatting and lists that behave, pin what matters, and hold a note to drag it where you want it. Put pictures and PDFs right in your text, tag notes, set reminders, lock what's private, and bring back an earlier version. Everything stays on your phone, in a plain format you can back up, export as Markdown, and take anywhere, unless you choose to sync with your own Google Drive.
 
 **[Website](https://mi-app-hub.github.io/mi-notes)** · **[User Guide](https://mi-app-hub.github.io/mi-notes/user)** · **[Download](https://github.com/mi-app-hub/mi-notes/releases/latest)**
 
@@ -34,13 +34,18 @@
 - **Rich text**: Title, Heading and Subheading styles; bold, italic, underline, strikethrough; any text size you type; text colours and highlights; alignment. All on one small panel where the keyboard was.
 - **Lists that behave**: bullets, numbers and checklists carry on with Enter and end with Enter twice, six levels deep. Ticked items can move to the bottom.
 - **Dividers, quotes, code blocks and callouts** from the toolbar's +. They export to Markdown as `---`, `> `, fenced code and GitHub's `> [!NOTE]`, and come back the same way.
+- **Pictures and PDFs** anywhere in a note from the toolbar's + › Attach: tap one to zoom it or scroll its pages. Pictures are made small as they're added.
 - **Scan text** from a photo or a picture, read on your phone, lists and all: boxes become a checklist (ticked ones ticked), dots and dashes bullets, numbers a numbered list, read from the marks on the page. Into the note you're writing from the toolbar's +, or a new note from the ⋮ menu.
-- **Folders, pins and colours**: pick a folder from its chip, hold a note to rearrange it, give notes a colour.
+- **Folders, pins, colours and #tags**: pick a folder from its chip, hold a note to rearrange it, give notes a colour, and write #tags anywhere. Search narrows by tag, date, and what's in a note.
+- **Reminders**: once or repeating, as a notification that opens the note.
+- **App Lock and locked notes**: your fingerprint, face or screen lock opens the app or a single note; locked notes never leave your phone.
+- **Version History**: earlier versions of a note, to read and restore.
 - **Nothing is lost**: Undo after every delete, undo and redo while writing, and Recently Deleted (30 days by default).
 - **Your data, your files**: one-file backups (`.minotesdata`), Markdown export of every note, and Markdown or text import. Share a note as text or as a Markdown file, or send text from any app into a new note.
 - **Shortcuts and automation**: New Note on the app icon, and `minotes://new` and `minotes://append` links for apps like Tasker (they only ever add text).
 - **Material 3 Expressive**: colours from your wallpaper, pure black dark mode, staggered, grid or list layouts, a light or dark app icon, haptics and smooth motion.
-- **No accounts, no tracking.** The only connection is a check with GitHub for a newer version.
+- **Sync with Google Drive, only if you want it**: off unless you turn it on, into a hidden folder in your own Drive that only mi. Notes can open, with a bar for how full your Drive is.
+- **No accounts, no tracking.** Without sync, the only connection is a check with GitHub for a newer version.
 
 See everything mi. Notes does in the **[User Guide](https://mi-app-hub.github.io/mi-notes/user)**.
 

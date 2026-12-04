@@ -59,7 +59,7 @@ export default function Home() {
         <div className="max-w-6xl mx-auto px-6 grid sm:grid-cols-2 md:grid-cols-3 gap-8 sm:gap-12">
            <FeatureBrief icon={<Zap size={24} />} title="Gesture First" desc="One Pill, a few swipes, nothing in the way of your notes." />
            <FeatureBrief icon={<Palette size={24} />} title="Material You" desc="Colors from your accent or your wallpaper." />
-           <FeatureBrief icon={<Shield size={24} />} title="Private by Default" desc="No accounts, no tracking. Your notes never leave your phone unless you share them." />
+           <FeatureBrief icon={<Shield size={24} />} title="Private by Default" desc="No accounts, no tracking. Your notes stay on your phone unless you share them, or sync them with your own Google Drive." />
         </div>
       </section>
 
@@ -126,7 +126,8 @@ export default function Home() {
           description="Pick a folder from its chip at the top. Hold a note to pick it up and drag it where you want it, or let go without moving for its menu: pin it, share it, move it to a folder, rename it, give it a colour, export it or duplicate it."
           bullets={[
             "Folders with a chip each",
-            "Pins, colours and manual order",
+            "Pins, colours, #tags and manual order",
+            "Reminders, locked notes and version history",
             "Share as text or Markdown",
             "Undo after every delete"
           ]}

@@ -22,11 +22,12 @@ import java.util.UUID
 
 fun backupSection(vm: NotesViewModel) = SettingsSection("data", "Backup & Reset", "save", "Back up, restore, reset", listOf(
     SettingsHeading("Backup"),
-    SettingsRow("Back Up", "backup export save file notes pictures settings") { BackupItem(vm) },
+    SettingsRow("Back Up", "backup export save file notes settings") { BackupItem(vm) },
     SettingsRow("Restore", "restore import load backup file") { RestoreItem(vm) },
     SettingsHeading("Markdown"),
     SettingsRow("Export as Markdown", "export markdown md files zip obsidian") { MarkdownExportItem(vm) },
     SettingsRow("Import Notes", "import markdown md text txt files") { ImportNotesItem(vm) },
+) + com.jlees.minotes.sync.syncRows(vm) + listOf(
     SettingsHeading("Reset"),
     SettingsRow("Reset All Settings", "defaults reset settings") {
         Item("restart_alt", "Reset All Settings", "Back to defaults; your notes and folders are kept", danger = true, onClick = {
@@ -41,8 +42,8 @@ fun backupSection(vm: NotesViewModel) = SettingsSection("data", "Backup & Reset"
 @Composable
 private fun WipeItem(vm: NotesViewModel) {
     val activity = androidx.activity.compose.LocalActivity.current ?: return // the Activity itself, never a cast that can fail
-    Item("delete", "Wipe All Data", "Delete every note, folder, picture and setting", danger = true, onClick = {
-        vm.ask = Ask.Alert("Wipe mi. Notes?", "Every note, folder, picture and setting will be deleted for good, and mi. Notes will start again as if just installed. This can't be undone.", "Wipe App", destructive = true) { vm.wipeAll(activity) }
+    Item("delete", "Wipe All Data", "Delete every note, folder and setting", danger = true, onClick = {
+        vm.ask = Ask.Alert("Wipe mi. Notes?", "Every note, folder and setting will be deleted for good, and mi. Notes will start again as if just installed. This can't be undone.", "Wipe App", destructive = true) { vm.wipeAll(activity) }
     })
 }
 
@@ -58,7 +59,7 @@ private fun BackupItem(vm: NotesViewModel) {
             Notices.show(if (err == null) "Saved backup" else "Couldn't save the backup", done = err == null)
         }
     }
-    Item("upload", "Back Up", "Save your notes and settings to a file", onClick = { saver.launch("mi-notes-${LocalDate.now()}.minotesdata") })
+    Item("upload", "Back Up", "Save your notes and settings to a file, locked notes too", onClick = { saver.launch("mi-notes-${LocalDate.now()}.minotesdata") })
 }
 
 @Composable

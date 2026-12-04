@@ -77,11 +77,12 @@ fun BoxScope.HomePill(vm: NotesViewModel, navDp: Float, imeDp: () -> Float, drag
     @OptIn(ExperimentalLayoutApi::class) val keyboardUp = WindowInsets.isImeVisible
     LaunchedEffect(keyboardUp) { if (!keyboardUp && searching) focus.clearFocus() }
     // nothing matches the search: the field shakes its head
-    val noMatch = vm.query.isNotBlank() && visibleNotes(vm.notes.notes, vm.folder, vm.query, vm.settings.sort).isEmpty()
+    val noMatch = vm.query.isNotBlank() && visibleNotes(vm.notes.notes, vm.folder, vm.query, vm.settings.sort, vm.filter).isEmpty()
+    LaunchedEffect(searching) { vm.searchOpen = searching }
     val shake = shakeOffset(noMatch)
 
     fun search() { menu = false; focusOnOpen = true; searching = true }
-    fun endSearch() { vm.query = ""; searching = false; focus.clearFocus() }
+    fun endSearch() { vm.query = ""; vm.filter = com.jlees.minotes.notes.SearchFilter(); searching = false; focus.clearFocus() }
     BackHandler(enabled = searching) { endSearch() }
     BackHandler(enabled = menu) { menu = false }
 
@@ -162,7 +163,7 @@ fun BoxScope.HomePill(vm: NotesViewModel, navDp: Float, imeDp: () -> Float, drag
                     SheetSearchField(
                         vm.query, { vm.query = it }, placeholder = "Search notes", autoFocus = focusOnOpen,
                         // let go of with nothing typed, the search ends; with a search in it, it stays to browse the results
-                        onFocus = { if (it) hadFocus = true else if (hadFocus && vm.query.isBlank()) searching = false },
+                        onFocus = { if (it) hadFocus = true else if (hadFocus && !vm.searching) searching = false },
                         trailing = { IconButton(onClick = ::endSearch) { Sym("close", 22f, ui.cs.onSurfaceVariant, label = "Close search") } },
                     )
                 }

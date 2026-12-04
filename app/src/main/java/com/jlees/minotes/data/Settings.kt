@@ -51,6 +51,11 @@ interface Choice { val label: String }
     @SerialName("week") WEEK("1 Week", 7), @SerialName("month") MONTH("30 Days", 30), @SerialName("quarter") QUARTER("90 Days", 90),
 }
 
+/** Settings › Security › Lock After: how long mi. Notes can be away before it asks again. */
+@Serializable enum class LockAfter(override val label: String, val minutes: Int) : Choice {
+    @SerialName("now") NOW("Right Away", 0), @SerialName("1") ONE("1 Min", 1), @SerialName("5") FIVE("5 Min", 5), @SerialName("30") THIRTY("30 Min", 30),
+}
+
 @Serializable
 data class Settings(
     val themeMode: ThemeMode = ThemeMode.DARK,
@@ -96,6 +101,18 @@ data class Settings(
     val lastUpdateCheck: Long = 0,
     /** Not a setting you see: the version code whose What's New was last shown (0: none yet). */
     val lastSeenVersion: Int = 0,
+    /** Gestures › Pull to Refresh: pulling the home page down syncs with Google Drive (while sync is on). */
+    val pullToRefresh: Boolean = true,
+    /** Backup & Reset › Sync with Google Drive (off unless turned on and confirmed). Belongs to this phone: a restore keeps it. */
+    val driveSync: Boolean = false,
+    /** Not a setting you see: the Google account it syncs with (its email, to show). */
+    val driveAccount: String = "",
+    /** Not a setting you see: "Allow notifications so reminders can show" was said (it isn't said again). */
+    val notificationsAsked: Boolean = false,
+    /** Security › App Lock: opening mi. Notes needs a fingerprint, face or the phone's screen lock. */
+    val appLock: Boolean = false,
+    /** Security › Lock After. */
+    val lockAfter: LockAfter = LockAfter.NOW,
     /** Bumped when a default changes for existing installs; see [migrated]. */
     val settingsVersion: Int = SETTINGS_VERSION,
 ) {
@@ -110,10 +127,11 @@ data class Settings(
 
 /**
  * A backup's settings, in place of [current], except what belongs to this phone: the folder it was showing, when it
- * last checked for updates and the last What's New it showed.
+ * last checked for updates, the last What's New it showed, and Google Drive sync (and its account).
  */
 fun Settings.importedOver(current: Settings) =
-    copy(lastFolder = current.lastFolder, lastUpdateCheck = current.lastUpdateCheck, lastSeenVersion = current.lastSeenVersion).sanitized().migrated()
+    copy(lastFolder = current.lastFolder, lastUpdateCheck = current.lastUpdateCheck, lastSeenVersion = current.lastSeenVersion,
+        driveSync = current.driveSync, driveAccount = current.driveAccount, notificationsAsked = current.notificationsAsked).sanitized().migrated()
 
 /** Whether long text pans in [area] (Pan Overflowed Text on, and that place picked). */
 fun Settings.pans(area: PanArea) = panLongText && area in panAreas

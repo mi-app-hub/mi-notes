@@ -2,11 +2,10 @@
 // is the one place that knows which span class stands for which kind of formatting.
 package com.jlees.minotes.editor
 
-import android.graphics.drawable.Drawable
 import android.text.Editable
 import android.text.Layout
 import android.text.Spanned
-import com.jlees.minotes.notes.IMAGE_CHAR
+import com.jlees.minotes.notes.OBJECT_CHAR
 import com.jlees.minotes.notes.ListKind
 import com.jlees.minotes.notes.RichText
 import com.jlees.minotes.notes.Span
@@ -54,9 +53,9 @@ object RichCodec {
                 is FontSpan -> Span(a, b, SpanType.FONT, sp.font.name.lowercase())
                 is ParaSpan -> Span(a, b, SpanType.PARA, sp.kind.name.lowercase(), sp.level, sp.checked)
                 is AlignSpan -> Span(a, b, SpanType.ALIGN, if (sp.align == Layout.Alignment.ALIGN_CENTER) "center" else "end")
-                is NoteImageSpan -> Span(a, b, SpanType.IMAGE, sp.name, width = sp.width)
                 is BlockSpan -> Span(a, b, SpanType.BLOCK, sp.kind.id)
                 is DividerSpan -> Span(a, b, SpanType.DIVIDER)
+                is AttachmentSpan -> Span(a, b, SpanType.ATTACHMENT, sp.file, name = sp.name)
                 else -> continue // the keyboard's own spans (composing, spell check), the derived DoneSpan
             }.let { if (it.type in PARAS && it.end > it.start && t[it.end - 1] == '\n') it.copy(end = it.end - 1) else it } // saved without its line break
                 .takeIf { it.end > it.start || it.type in PARAS } ?: continue
@@ -67,10 +66,10 @@ object RichCodec {
     }
 
     /**
-     * Replaces [t]'s text and formatting with [rt]'s. [image] loads a picture by file name and width (null: not found);
-     * [pageWidth] is how wide dividers draw.
+     * Replaces [t]'s text and formatting with [rt]'s. [pageWidth] is how wide dividers draw; [attachment] what an
+     * attachment (its file and name) draws.
      */
-    fun load(t: Editable, rt: RichText, image: (String, Int) -> Drawable?, pageWidth: () -> Int = { 1 }) {
+    fun load(t: Editable, rt: RichText, pageWidth: () -> Int = { 1 }, attachment: (String, String) -> android.graphics.drawable.Drawable = { _, _ -> android.graphics.drawable.ColorDrawable(0).apply { setBounds(0, 0, 1, 1) } }) {
         t.getSpans(0, t.length, Any::class.java).filter { isOurs(it) }.forEach { t.removeSpan(it) }
         t.replace(0, t.length, rt.text + "\n")
         val n = t.length - 1
@@ -87,19 +86,19 @@ object RichCodec {
                 SpanType.FONT -> FontSpan(TextFont.entries.firstOrNull { it.name.equals(s.value, true) } ?: continue)
                 SpanType.PARA -> ParaSpan(ListKind.of(s.value), s.level.coerceIn(0, MAX_LEVEL), s.checked)
                 SpanType.ALIGN -> AlignSpan(if (s.value == "center") Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_OPPOSITE)
-                SpanType.IMAGE -> if (b == a + 1 && t[a] == IMAGE_CHAR) NoteImageSpan(s.value, s.width, image(s.value, s.width) ?: continue) else continue
                 SpanType.BLOCK -> BlockSpan(BlockKind.entries.firstOrNull { it.id == s.value } ?: continue)
                 SpanType.UNKNOWN -> continue
-                SpanType.DIVIDER -> if (b == a + 1 && t[a] == IMAGE_CHAR) DividerSpan(pageWidth) else continue
+                SpanType.DIVIDER -> if (b == a + 1 && t[a] == OBJECT_CHAR) DividerSpan(pageWidth) else continue
+                SpanType.ATTACHMENT -> if (b == a + 1 && t[a] == OBJECT_CHAR && com.jlees.minotes.attach.isSafeName(s.value)) AttachmentSpan(s.value, s.name, attachment(s.value, s.name)) else continue
             }
             val para = s.type in PARAS
             if (!para && b <= a) continue
             t.setSpan(sp, a, b, when { para -> PARA_FLAGS; s.type in OBJECTS -> Spanned.SPAN_EXCLUSIVE_EXCLUSIVE; else -> INLINE_FLAGS })
         }
-        // a placeholder with nothing to draw (a picture whose file is gone, a kind this version doesn't know) would show
-        // as a boxed "OBJ": it goes, with its line when it had one to itself
+        // a placeholder with nothing to draw (a kind this version doesn't know) would show as a boxed "OBJ": it goes, with
+        // its line when it had one to itself
         for (i in n - 1 downTo 0) {
-            if (t[i] != IMAGE_CHAR || t.getSpans(i, i + 1, Any::class.java).any { (it is NoteImageSpan || it is DividerSpan) && t.getSpanStart(it) == i }) continue
+            if (t[i] != OBJECT_CHAR || t.getSpans(i, i + 1, Any::class.java).any { (it is DividerSpan || it is AttachmentSpan) && t.getSpanStart(it) == i }) continue
             val alone = (i == 0 || t[i - 1] == '\n') && t[i + 1] == '\n'
             t.delete(i, if (alone) i + 2 else i + 1)
         }
@@ -107,10 +106,10 @@ object RichCodec {
     }
 
     private fun isOurs(sp: Any) = sp is WeightSpan || sp is ItalicSpan || sp is UnderlinedSpan || sp is StrikeSpan || sp is ColorSpan ||
-        sp is HighlightSpan || sp is SizeSpan || sp is FontSpan || sp is ParaSpan || sp is AlignSpan || sp is NoteImageSpan || sp is DoneSpan || sp is BlockSpan || sp is DividerSpan
+        sp is HighlightSpan || sp is SizeSpan || sp is FontSpan || sp is ParaSpan || sp is AlignSpan || sp is DoneSpan || sp is TagSpan || sp is BlockSpan || sp is DividerSpan || sp is AttachmentSpan
 
-    /** The kinds that stand on a placeholder character of their own (pictures, dividers). */
-    private val OBJECTS = setOf(SpanType.IMAGE, SpanType.DIVIDER)
+    /** The kinds that stand on a placeholder character of their own (dividers, attachments). */
+    private val OBJECTS = setOf(SpanType.DIVIDER, SpanType.ATTACHMENT)
     /** The kinds that cover whole paragraphs (kept even on an empty one). */
     private val PARAS = setOf(SpanType.PARA, SpanType.ALIGN, SpanType.BLOCK)
 }

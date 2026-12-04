@@ -20,7 +20,7 @@ class OrphanPlaceholderTest {
         // "table" is a kind this version doesn't make: it reads as UNKNOWN, and its placeholder shouldn't show as "OBJ"
         val rt = json.decodeFromString(RichText.serializer(), """{"text":"a\n￼\nb","spans":[{"start":2,"end":3,"type":"table","value":"[]"}]}""")
         val t = android.text.SpannableStringBuilder()
-        com.jlees.minotes.editor.RichCodec.load(t, rt, { _, _ -> null })
+        com.jlees.minotes.editor.RichCodec.load(t, rt)
         assertEquals("a\nb", com.jlees.minotes.editor.RichCodec.toRich(t).text)
     }
 }
