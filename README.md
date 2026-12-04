@@ -26,7 +26,7 @@
 
 **mi. Notes** is a notes app that stays out of your way. Your notes sit in folders on one calm page, with a Pill at the bottom to search them, start a new one, and swipe to Settings or Recently Deleted. Write with real formatting and lists that behave, pin what matters, and hold a note to drag it where you want it. Put pictures and PDFs right in your text, tag notes, set reminders, lock what's private, and bring back an earlier version. Everything stays on your phone, in a plain format you can back up, export as Markdown, and take anywhere, unless you choose to sync with your own Google Drive.
 
-**[Website](https://mi-app-hub.github.io/mi-notes)** · **[User Guide](https://mi-app-hub.github.io/mi-notes/user)** · **[Download](https://github.com/mi-app-hub/mi-notes/releases/latest)**
+**[Website](https://mi-app-hub.github.io/mi-notes)** · **[User Guide](https://mi-app-hub.github.io/mi-notes/user)** · **[Download](https://github.com/mi-app-hub/mi-notes/releases/latest)** · **[Web Editor](https://github.com/mi-app-hub/mi-notes/web)**
 
 ## Highlights
 - **One Pill for everything**: tap + for a new note, hold to search, swipe for Settings or Recently Deleted. In a note it becomes your toolbar: swipe right to undo, left to redo, up to go back.
