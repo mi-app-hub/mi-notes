@@ -26,7 +26,8 @@ export default function Privacy() {
             </h1>
             <p className="text-sm text-on-surface-variant font-medium">Last updated {UPDATED}</p>
             <p className="text-lg leading-relaxed text-on-surface-variant">
-              mi. Notes collects no personal data. There are no accounts, no analytics, no ads and no crash reporters.
+              mi. Notes collects no personal data. There&apos;s no mi. Notes account to make, and no analytics, ads or crash reporters.
+              The one sign-in there is, your own Google account, happens only if you turn on Sync with Google Drive (below).
               Everything you write stays on your device.
             </p>
           </header>

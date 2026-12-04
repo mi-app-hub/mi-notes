@@ -45,7 +45,7 @@
 - **Shortcuts and automation**: New Note on the app icon, and `minotes://new` and `minotes://append` links for apps like Tasker (they only ever add text).
 - **Material 3 Expressive**: colours from your wallpaper, pure black dark mode, staggered, grid or list layouts, a light or dark app icon, haptics and smooth motion.
 - **Sync with Google Drive, only if you want it**: off unless you turn it on, into a hidden folder in your own Drive that only mi. Notes can open, with a bar for how full your Drive is.
-- **No accounts, no tracking.** Without sync, the only connection is a check with GitHub for a newer version.
+- **No sign-up, no tracking.** mi. Notes has no account of its own. Without sync, the only connection is a check with GitHub for a newer version; turning sync on signs in to your own Google account, for your Drive and nothing else.
 
 See everything mi. Notes does in the **[User Guide](https://mi-app-hub.github.io/mi-notes/user)**.
 

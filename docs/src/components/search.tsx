@@ -51,7 +51,7 @@ const MOCK_DATA: SearchResult[] = [
   { title: "Send Text to mi. Notes", type: "User Guide", href: "/user#share-to", excerpt: "Share text from any app and choose mi. Notes to make it a note." },
   { title: "Updates", type: "User Guide", href: "/user#updates", excerpt: "mi. Notes checks GitHub for a new version and shows What's New." },
   { title: "Privacy Policy", type: "User Guide", href: "/privacy", excerpt: "mi. Notes collects no personal data. What stays on your device and the one connection mi. makes." },
-  { title: "Privacy Commitment", type: "User Guide", href: "/user#privacy", excerpt: "No accounts, no tracking; your notes stay on your phone." },
+  { title: "Privacy Commitment", type: "User Guide", href: "/user#privacy", excerpt: "No sign-up, no tracking; your notes stay on your phone unless you turn on sync with your own Google Drive." },
 
   // Settings (every setting, matching SettingItem IDs)
   // Look & Feel

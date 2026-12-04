@@ -205,6 +205,7 @@ class NotesSync(
             is FolderAction.TrashDrive -> folders[a.folderId]?.let { toTrash += it }
             is FolderAction.DeleteLocal -> { notes.deleteFolder(a.folderId); folders.remove(a.folderId) }
             is FolderAction.Forget -> folders.remove(a.folderId)
+            is FolderAction.Link -> folders[a.folderId] = SyncedFolder(a.folderId, a.driveId, a.name)
         }
         return s0.copy(folders = folders.values.toList()) to toTrash
     }

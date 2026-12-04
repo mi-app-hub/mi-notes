@@ -461,7 +461,7 @@ export default function UserDocs() {
                     <div className="flex items-center gap-2 font-bold">
                       <Lock size={18} /> No Tracking
                     </div>
-                    <p className="text-sm text-on-primary-container/80">No accounts, no analytics, no ads, no crash reporters. The only connection is to GitHub, to check for a newer version.</p>
+                    <p className="text-sm text-on-primary-container/80">No sign-up, no analytics, no ads, no crash reporters. The only connections are to GitHub, to check for a newer version, and, only if you turn on sync, to your own Google Drive.</p>
                   </div>
                   <div className="space-y-2">
                     <div className="flex items-center gap-2 font-bold">

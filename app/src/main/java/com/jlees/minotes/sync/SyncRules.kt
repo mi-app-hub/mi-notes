@@ -181,6 +181,11 @@ sealed interface FolderAction {
     data class Upload(val folderId: String) : FolderAction
     data class Download(val driveId: String) : FolderAction
     data class Rename(val folderId: String, val driveId: String, val name: String, val onPhone: Boolean, val onDrive: Boolean) : FolderAction
+    /**
+     * On both already, alike, but not in step before (a backup restored on another phone, sync turned off and on):
+     * nothing to change, but sync must know they're one folder, or the notes in it would read as in no folder.
+     */
+    data class Link(val folderId: String, val driveId: String, val name: String) : FolderAction
     /** Deleted on the phone: its Drive folder goes to the trash. */
     data class TrashDrive(val folderId: String, val driveId: String) : FolderAction
     /** Trashed on Drive: deleted on the phone (its notes move out of it, as deleting a folder does). */
@@ -206,6 +211,7 @@ fun planFolders(local: List<Folder>, state: List<SyncedFolder>, remote: List<Rem
                 val base = s?.name ?: r.name
                 val name = pick(base, f.name, r.name)
                 if (name != f.name || name != r.name || r.trashed) out += FolderAction.Rename(f.id, r.id, name, onPhone = name != f.name, onDrive = name != r.name || r.trashed)
+                else if (s == null) out += FolderAction.Link(f.id, r.id, r.name)
             }
         }
     }

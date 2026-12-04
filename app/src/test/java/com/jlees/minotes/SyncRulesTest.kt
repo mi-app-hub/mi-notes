@@ -106,6 +106,14 @@ class SyncRulesTest {
             planFolders(emptyList(), listOf(SyncedFolder("work", "dwork", "Work")), listOf(drive("work", "Work", false))))
     }
 
+    @Test fun aFolderOnBothThatSyncHasntSeenBeforeIsLinked() {
+        // a backup restored on a new phone (or sync turned off and on): the same folder on both, nothing to change
+        val drive = RemoteFile("dwork", "Work", "root", isFolder = true, folderId = "work")
+        assertEquals(listOf(FolderAction.Link("work", "dwork", "Work")), planFolders(listOf(Folder("work", "Work")), emptyList(), listOf(drive)))
+        // once linked, nothing more
+        assertEquals(emptyList<FolderAction>(), planFolders(listOf(Folder("work", "Work")), listOf(SyncedFolder("work", "dwork", "Work")), listOf(drive)))
+    }
+
     @Test fun changesFromDriveUpdateTheFilesAsTheyWere() {
         val before = listOf(file("a", "1"), file("b", "2"))
         val after = applyChanges(before, listOf(

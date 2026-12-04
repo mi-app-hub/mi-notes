@@ -32,4 +32,4 @@ mi. Notes is a notes app that stays out of your way. Your notes sit in folders o
 • One-file backups and Markdown export, so your notes go wherever you do.
 • Material 3 Expressive design, coloured by your wallpaper or your choice of accent, with a light or dark app icon.
 
-No accounts, no tracking.
+No sign-up, no tracking. Sync with your own Google Drive only if you turn it on.

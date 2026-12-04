@@ -138,4 +138,21 @@ class NotesSyncTest {
         sync()
         assertFalse(drive.noteFile(n.id).trashed)
     }
+
+    @Test fun notesRestoredFromABackupOnAnotherPhoneStayInTheirFolders() {
+        // the first phone syncs a note in Work
+        val work = notes.addFolder("Work")
+        val n = notes.create(work.id, RichText("screws"), "Hardware")
+        sync()
+        // a second phone: the same notes and folders from a backup, and no sync state of its own
+        val backedUp = notes.notes to notes.folders
+        val second = NotesStore(JsonStore(Files.createTempDirectory("notes2").toFile())).apply { addAll(backedUp.first, backedUp.second) }
+        val secondSync = NotesSync(JsonStore(Files.createTempDirectory("sync2").toFile()), second, attachments, signIn = { "token" }, driveFor = { drive })
+        runBlocking { assertTrue(secondSync.run { null }) }
+        val folderInDrive = drive.files.values.single { it.folder && it.props["miFolder"] == work.id }.id
+        assertEquals(folderInDrive, drive.noteFile(n.id).parent) // still in Work in Drive
+        assertEquals(work.id, second[n.id]!!.folder)               // and on the second phone
+        sync()
+        assertEquals(work.id, notes[n.id]!!.folder)                // and back on the first
+    }
 }

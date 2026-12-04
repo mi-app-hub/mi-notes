@@ -59,7 +59,7 @@ export default function Home() {
         <div className="max-w-6xl mx-auto px-6 grid sm:grid-cols-2 md:grid-cols-3 gap-8 sm:gap-12">
            <FeatureBrief icon={<Zap size={24} />} title="Gesture First" desc="One Pill, a few swipes, nothing in the way of your notes." />
            <FeatureBrief icon={<Palette size={24} />} title="Material You" desc="Colors from your accent or your wallpaper." />
-           <FeatureBrief icon={<Shield size={24} />} title="Private by Default" desc="No accounts, no tracking. Your notes stay on your phone unless you share them, or sync them with your own Google Drive." />
+           <FeatureBrief icon={<Shield size={24} />} title="Private by Default" desc="No sign-up, no tracking. Your notes stay on your phone unless you share them, or choose to sync them with your own Google Drive." />
         </div>
       </section>
 

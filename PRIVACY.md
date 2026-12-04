@@ -1,6 +1,7 @@
 # mi. Notes privacy policy
 
-mi. Notes collects no personal data. There are no accounts, no analytics, no ads and no crash reporters.
+mi. Notes collects no personal data. There's no mi. Notes account to make, and no analytics, ads or crash reporters. The one
+sign-in there is, your own Google account, happens only if you turn on Sync with Google Drive (below).
 
 ## What stays on your device
 
