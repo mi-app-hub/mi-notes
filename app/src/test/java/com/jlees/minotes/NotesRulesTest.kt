@@ -140,6 +140,29 @@ class NotesRulesTest {
         assertEquals(false, result.notificationsAsked) // the other phone showed its notice; this one hasn't yet
     }
 
+    @Test fun aBackupDoesntTurnAppLockOff() {
+        // App Lock takes a fingerprint to turn off: a backup made without it (or with another wait) leaves it as it is
+        val mine = Settings(appLock = true, lockAfter = com.jlees.minotes.data.LockAfter.entries.last())
+        val result = Settings().importedOver(mine)
+        assertEquals(true, result.appLock)
+        assertEquals(com.jlees.minotes.data.LockAfter.entries.last(), result.lockAfter)
+    }
+
+    @Test fun aLockedNotesTextStaysOutOfEverySearch() {
+        val locked = com.jlees.minotes.notes.Note("a", title = "Bank", body = RichText("pin 1234"), locked = true)
+        assertEquals(false, com.jlees.minotes.notes.matchesSearch(locked, "1234")) // Recently Deleted's search uses this too
+        assertEquals(true, com.jlees.minotes.notes.matchesSearch(locked, "bank")) // its title still finds it
+        assertEquals(true, com.jlees.minotes.notes.matchesSearch(locked.copy(locked = false), "1234"))
+    }
+
+    @Test fun settingsSearchFindsEveryWordAnywhere() {
+        fun find(q: String) = com.jlees.minotes.ui.settings.settingMatches(q, "Look & Feel", "Theme", "light dark system mode", null)
+        assertEquals(true, find("dark mode"))
+        assertEquals(true, find("mode  DARK")) // in any order, any case, extra spaces
+        assertEquals(true, find("look theme")) // the section's title counts too
+        assertEquals(false, find("dark notes")) // every word, not just one
+    }
+
     @Test fun aShorterKeepPeriodCountsWhatItWouldDelete() {
         val day = 86_400_000L; val now = 100 * day
         val notes = listOf(

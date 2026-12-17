@@ -9,6 +9,6 @@ fun securitySection(vm: NotesViewModel) = SettingsSection("security", "Security"
         SwitchItem("lock", "App Lock", "Unlock mi. Notes with your fingerprint, face or screen lock", vm.settings.appLock) { vm.setAppLock(it) }
     },
     SettingsRow("Lock After", "lock after timeout minutes away") {
-        ChoiceItem("schedule", "Lock After", "How long mi. Notes can be away before it asks again, for App Lock and locked notes", vm.settings.lockAfter) { v -> vm.updateSettings { copy(lockAfter = v) } }
+        ChoiceItem("schedule", "Lock After", "How long mi. Notes can be away before it asks again", vm.settings.lockAfter) { v -> vm.updateSettings { copy(lockAfter = v) } }
     },
 ))

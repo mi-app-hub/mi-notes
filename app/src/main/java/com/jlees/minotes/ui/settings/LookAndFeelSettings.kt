@@ -40,7 +40,7 @@ fun lookAndFeelSection(vm: NotesViewModel): SettingsSection {
             ChoiceItem("routine", "Theme", null, s.themeMode) { set { copy(themeMode = it) } }
         },
         // only matters in dark: hidden in Light
-        if (s.themeMode == ThemeMode.LIGHT) null else SettingsRow("Pure Black", "oled amoled black dark battery") {
+        if (s.themeMode == ThemeMode.LIGHT) null else SettingsRow("Pure Black", "oled amoled black dark mode battery") {
             SwitchItem("contrast", "Pure Black", "True black backgrounds in dark mode", s.pureBlack) { set { copy(pureBlack = it) } }
         },
         SettingsRow("Accent Color", "colour wallpaper material you dynamic") { AccentItem(vm) },
@@ -86,7 +86,7 @@ fun lookAndFeelSection(vm: NotesViewModel): SettingsSection {
 private fun AccentItem(vm: NotesViewModel) {
     val ui = LocalUi.current
     val dynamicOk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val list = (if (dynamicOk) listOf(DYNAMIC_ACCENT) else emptyList()) + ACCENTS
+    val list = (if (dynamicOk) listOf(DYNAMIC_ACCENT) else emptyList()) + ACCENTS.keys
     Item("palette", "Accent Color", if (dynamicOk) "Based on your wallpaper, or choose your own" else null, below = {
         LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(list) { hex ->
@@ -97,11 +97,12 @@ private fun AccentItem(vm: NotesViewModel) {
                     Modifier.size(48.dp).graphicsLayer { scaleX = scale; scaleY = scale }
                         .clip(if (selected) RoundedCornerShape(30) else CircleShape)
                         .background(if (isDyn) ui.cs.tertiaryContainer else Color(hexColor(hex)))
-                        .touchable { vm.updateSettings { copy(accentColor = hex) } },
+                        .touchable { vm.updateSettings { copy(accentColor = hex) } }
+                        .swatchOf(if (isDyn) "Wallpaper colors" else ACCENTS[hex] ?: hex, selected),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (isDyn) Sym("wallpaper", 22f, ui.cs.onTertiaryContainer, label = "Wallpaper colors")
-                    if (selected && !isDyn) Sym("check", 22f, Color.White)
+                    if (isDyn) Sym("wallpaper", 22f, ui.cs.onTertiaryContainer)
+                    if (selected && !isDyn) Sym("check", 22f, Color.White) // (mi.: white on a chosen accent)
                 }
             }
         }

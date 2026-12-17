@@ -116,6 +116,21 @@ class WhatsNew(private val vm: NotesViewModel) {
         }
     }
 
+    /** Settings › About › What's New: this version's notes again, any time. */
+    private var fetching = false
+    fun showAgain() = vm.viewModelScope.launch {
+        if (fetching) return@launch
+        fetching = true
+        val n = com.jlees.minotes.ui.common.Notices.working("Getting what's new…")
+        val result = try { runCatching { fetchReleaseNotes(BuildConfig.VERSION_NAME.removeSuffix("-dev")) } } finally { fetching = false; com.jlees.minotes.ui.common.Notices.done(n) }
+        val found = result.getOrNull()
+        when {
+            result.isFailure -> com.jlees.minotes.ui.common.Notices.show("Couldn't reach GitHub. Check your connection")
+            found == null || found.blocks.isEmpty() -> com.jlees.minotes.ui.common.Notices.show("No notes for this version")
+            else -> notes = found
+        }
+    }
+
     /** Got It: these notes are seen. */
     fun dismiss() { notes = null; record(BuildConfig.VERSION_CODE) }
 

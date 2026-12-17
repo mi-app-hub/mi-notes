@@ -165,11 +165,13 @@ fun BoxScope.SheetSearchPill(
  * [top] is the space above it; pages whose list starts lower pass less, so the message sits at the same height on all.
  */
 @Composable
-fun EmptyState(icon: String, text: String, top: Dp = 50.dp) {
+fun EmptyState(icon: String, text: String, top: Dp = 50.dp, hint: String? = null) {
     val ui = LocalUi.current
     Column(Modifier.fillMaxWidth().padding(top = top), horizontalAlignment = Alignment.CenterHorizontally) {
         Sym(icon, 50f, ui.cs.onSurfaceVariant)
         Txt(text, 16f, ui.cs.onSurfaceVariant, ui.semibold, Modifier.padding(top = 10.dp))
+        // what to do next, when there is something ("Tap + to write one")
+        hint?.let { Txt(it, 13f, ui.cs.onSurfaceVariant, ui.regular, Modifier.padding(top = 4.dp)) }
     }
 }
 

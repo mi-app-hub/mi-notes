@@ -73,6 +73,27 @@ class ViewModelTest {
         assertEquals(1, vm.notes.notes.size)
     }
 
+    @Test fun resettingSettingsKeepsAppLock() {
+        val vm = NotesViewModel(app, SavedStateHandle())
+        vm.updateSettings { copy(appLock = true, lockAfter = com.jlees.minotes.data.LockAfter.entries.last(), pureBlack = true, notificationsAsked = true) }
+        vm.resetSettings()
+        assertEquals(true, vm.settings.notificationsAsked) // this phone has asked already: not again after a reset
+        assertEquals(false, vm.settings.pureBlack) // the rest goes back
+        assertEquals(true, vm.settings.appLock) // App Lock stays on, and its wait with it
+        assertEquals(com.jlees.minotes.data.LockAfter.entries.last(), vm.settings.lockAfter)
+    }
+
+    @Test fun restoringFromRecentlyDeletedCanBeUndone() {
+        val vm = vmWithTrash(daysAgo = 3)
+        val was = vm.notes["old"]!!
+        vm.restoreFromTrash(listOf("old"))
+        assertNull(vm.notes["old"]!!.deletedAt)
+        val undo = com.jlees.minotes.ui.common.Notices.current!!
+        assertEquals("Undo", undo.action)
+        undo.undo()
+        assertEquals(was, vm.notes["old"]) // back in Recently Deleted, with the days it had left
+    }
+
     @Test fun resettingDeletesNowWhatItsShorterDefaultWould() {
         val vm = vmWithTrash(daysAgo = 60)
         assertEquals("1 note deleted more than 30 days ago will be deleted for good.", vm.expiringSentence(com.jlees.minotes.data.Settings().keepDeleted)) // what the reset question says

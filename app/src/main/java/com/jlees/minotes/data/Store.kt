@@ -66,12 +66,17 @@ class Saver<T>(private val delayMs: Long, private val read: () -> T, private val
     /** The value on disk: the one loaded, then the last one written. State is immutable, so the same object is unchanged. */
     @Volatile private var written: Any? = null
 
-    /** Writes the state now if it changed since it was last on disk (leaving the app does this every time). */
+    /**
+     * Writes the state now if it changed since it was last on disk (leaving the app does this every time). The state is
+     * read under the same lock it's written under: a delayed write that read it a moment before can't land after this
+     * one and put the older state back on disk (the last edit lost when the app closed right then).
+     */
+    @Synchronized
     fun writeNow() { val v = read(); if (v !== written) { write(v); written = v } }
 
     fun launchIn(scope: CoroutineScope) = scope.launch {
         written = read()
-        snapshotFlow(read).drop(1).conflate().collect { delay(delayMs); val v = read(); withContext(Dispatchers.IO) { write(v) }; written = v }
+        snapshotFlow(read).drop(1).conflate().collect { delay(delayMs); withContext(Dispatchers.IO) { writeNow() } }
     }
 }
 

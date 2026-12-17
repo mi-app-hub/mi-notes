@@ -71,7 +71,7 @@ private fun SyncItem(vm: NotesViewModel) {
         !on -> "Keep your notes in step with your Google Drive"
         else -> vm.settings.driveAccount.ifBlank { "Your Google account" }
     }
-    Item("cloud", "Sync with Google Drive", subtitle, trailing = { MiSwitch(on, null) }, onClick = {
+    Item("cloud", "Sync with Google Drive", subtitle, trailing = { MiSwitch(on, null) }, toggled = on, onClick = {
         vm.ask = if (!on) Ask.Alert(
             "Sync with Google Drive?",
             "Your notes and folders will be copied to your Google Drive, in a hidden folder only mi. Notes can open, and kept in step " +
@@ -127,7 +127,7 @@ private fun StorageItem(vm: NotesViewModel) {
                 progress = { share },
                 modifier = Modifier.fillMaxWidth().height(8.dp),
                 color = if (full) ui.cs.error else ui.cs.primary,
-                trackColor = ui.cs.surfaceContainerHighest,
+                trackColor = ui.cs.secondaryContainer, // (the row is surfaceContainerHighest: the track shows against it)
                 strokeCap = androidx.compose.ui.graphics.StrokeCap.Round,
                 gapSize = 0.dp,
                 drawStopIndicator = {},

@@ -239,7 +239,9 @@ class AttachmentSpan(val file: String, val name: String, d: android.graphics.dra
  * A picture's place in the text, sized at once, that draws the picture (rounded off by [radius]) once it's been read
  * ([inner]); [fill] until then. [missing]: its file wasn't on the phone when it was made (sync brings it).
  */
-internal class LateDrawable(private val radius: Float, private val fill: Int, val missing: Boolean = false) : android.graphics.drawable.Drawable() {
+internal class LateDrawable(private val radius: Float, private val fill: Int, val missing: Boolean = false,
+    /** Said in the tile while [missing] (in [ink], [d] px a dp), so it doesn't look like it's still loading. */
+    private val label: String = "", private val ink: Int = 0, private val d: Float = 1f) : android.graphics.drawable.Drawable() {
     var inner: android.graphics.drawable.Drawable? = null
     private val clip = Path()
     private val box = RectF()
@@ -251,6 +253,11 @@ internal class LateDrawable(private val radius: Float, private val fill: Int, va
         val i = inner
         if (i == null) { paint.color = fill; canvas.drawRect(b, paint) } else { i.bounds = b; i.draw(canvas) }
         canvas.restore()
+        if (missing && i == null && label.isNotEmpty()) {
+            paint.color = ink; paint.alpha = 170; paint.textSize = 14 * d; paint.textAlign = Paint.Align.CENTER
+            canvas.drawText(label, b.exactCenterX(), b.exactCenterY() + 5 * d, paint)
+            paint.alpha = 255
+        }
     }
     override fun setAlpha(alpha: Int) { inner?.alpha = alpha }
     override fun setColorFilter(filter: android.graphics.ColorFilter?) { inner?.colorFilter = filter }

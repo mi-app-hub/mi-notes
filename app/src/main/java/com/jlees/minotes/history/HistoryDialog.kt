@@ -31,6 +31,7 @@ fun HistoryDialog(vm: NotesViewModel, id: String, close: () -> Unit) {
     var shown by remember { mutableStateOf<Version?>(null) }
     val f = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     val v = shown
+    androidx.activity.compose.BackHandler(v != null) { shown = null } // Back from a version goes back to the list, as its Back does
     if (v != null) DialogCard(f.format(Date(v.at)), actions = {
         DialogAction("Back") { shown = null }
         DialogAction("Restore") { close(); vm.restoreVersion(id, v) }

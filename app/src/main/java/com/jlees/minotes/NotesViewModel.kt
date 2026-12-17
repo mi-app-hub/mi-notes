@@ -130,7 +130,9 @@ class NotesViewModel(app: Application, private val saved: androidx.lifecycle.Sav
     /** Copies picked pictures or PDFs in (off the main thread), then hands them to [then]; says when one couldn't be added. */
     fun importAttachments(uris: List<android.net.Uri>, then: (List<com.jlees.minotes.notes.Attachment>) -> Unit) {
         viewModelScope.launch {
-            val added = com.jlees.minotes.attach.Attachments.add(getApplication(), uris)
+            // making pictures small takes a moment each: it says so meanwhile (rather than looking as if nothing happened)
+            val adding = Notices.working(if (uris.size == 1) "Adding…" else "Adding ${uris.size} files…")
+            val added = try { com.jlees.minotes.attach.Attachments.add(getApplication(), uris) } finally { Notices.done(adding) }
             if (added.size < uris.size) Notices.show(if (added.isEmpty()) "Couldn't add that file" else "Some files couldn't be added")
             if (added.isNotEmpty()) then(added)
         }
@@ -357,6 +359,14 @@ class NotesViewModel(app: Application, private val saved: androidx.lifecycle.Sav
 
     fun deleteForever(id: String) = notes.deleteForever(id)
 
+    /** Back out of Recently Deleted; Undo puts them back in it, each with the days it had left. */
+    fun restoreFromTrash(ids: List<String>) {
+        val was = ids.mapNotNull { notes[it] }
+        if (was.isEmpty()) return
+        was.forEach { notes.restore(it.id) }
+        Notices.current = Undo(if (was.size == 1) "Restored" else "Restored ${was.size} notes") { was.forEach { notes.replace(it) } }
+    }
+
     fun emptyTrash() {
         ask = Ask.Alert("Empty Recently Deleted?", "Every note in Recently Deleted will be deleted for good. This can't be undone.", "Empty", destructive = true) {
             notes.emptyTrash()
@@ -394,11 +404,13 @@ class NotesViewModel(app: Application, private val saved: androidx.lifecycle.Sav
         Notices.show(if (skipped.isEmpty()) imported else "$imported. $skipped", done = skipped.isEmpty())
     }
 
-    /** Back to the defaults; the hidden state (the walkthrough seen, this phone's update and What's New marks, the folder showing) and Google Drive sync stay. */
+    /** Back to the defaults; the hidden state (the walkthrough seen, this phone's update and What's New marks, the folder showing), Google Drive sync and App Lock stay. */
     fun resetSettings() {
         val s = settings
         settings = Settings(walkthroughSeen = s.walkthroughSeen, lastFolder = s.lastFolder, lastUpdateCheck = s.lastUpdateCheck, lastSeenVersion = s.lastSeenVersion,
-            driveSync = s.driveSync, driveAccount = s.driveAccount) // sync is this phone's link to an account, not a look
+            driveSync = s.driveSync, driveAccount = s.driveAccount, // sync is this phone's link to an account, not a look
+            appLock = s.appLock, lockAfter = s.lockAfter, // and App Lock takes a fingerprint to turn off: a reset doesn't
+            notificationsAsked = s.notificationsAsked) // (this phone has asked already, as a restored backup keeps too)
         notes.purge(settings.keepDeleted.days) // a shorter default period: what the question said would go, goes now
         Notices.show("Settings reset", done = true)
     }

@@ -20,8 +20,8 @@ fun notesSection(vm: NotesViewModel): SettingsSection {
         SettingsRow("Text Size", "editor note text size zoom bigger smaller") {
             SliderItem("text_fields", "Text Size", "The size of text in your notes", s.editorTextScale, 0.8f, 1.6f) { set { copy(editorTextScale = it) } }
         },
-        SettingsRow("Checked Items to Bottom", "checklist checkbox done ticked move bottom") {
-            SwitchItem("checklist", "Checked Items to Bottom", "Ticked items move below the rest of their checklist", s.checkedToBottom) { set { copy(checkedToBottom = it) } }
+        SettingsRow("Checked to Bottom", "checked items checklist checkbox done ticked move bottom") {
+            SwitchItem("checklist", "Checked to Bottom", "Checked items move below the rest of their checklist", s.checkedToBottom) { set { copy(checkedToBottom = it) } }
         },
     ))
 }

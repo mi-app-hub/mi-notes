@@ -16,7 +16,7 @@ fun visibleNotes(notes: List<Note>, folder: String?, query: String, sort: SortOr
     val q = query.trim()
     val shown = notes.filter { n ->
         n.deletedAt == null && (folder == null || n.folder == folder) &&
-            (q.isEmpty() || n.title.contains(q, ignoreCase = true) || (!n.locked && n.body.plain.contains(q, ignoreCase = true))) &&
+            matchesSearch(n, q) &&
             filter.matches(n, now)
     }
     val sorted = when (sort) {
@@ -105,6 +105,12 @@ fun counted(n: Int, thing: String) = if (n == 1) "1 $thing" else "$n ${thing}s"
 fun daysLeft(note: Note, now: Long, days: Int = TRASH_DAYS): Int {
     val gone = (note.deletedAt ?: return days) + days * DAY_MS
     return ((gone - now + DAY_MS - 1) / DAY_MS).toInt().coerceAtLeast(1)
+}
+
+/** Whether [n] answers a search for [query]: its title, or its text (a locked note's text stays out of search). */
+fun matchesSearch(n: Note, query: String): Boolean {
+    val q = query.trim()
+    return q.isEmpty() || n.title.contains(q, ignoreCase = true) || (!n.locked && n.body.plain.contains(q, ignoreCase = true))
 }
 
 /** A note's title, or "Untitled": a note without a title never borrows its first line (the title is only what you wrote there). */

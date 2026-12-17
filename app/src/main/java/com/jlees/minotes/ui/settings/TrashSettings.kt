@@ -12,6 +12,6 @@ fun trashSection(vm: NotesViewModel) = SettingsSection("deleted", "Recently Dele
     SettingsRow("Empty Recently Deleted", "trash clear delete forever empty") {
         val n = trashed(vm.notes.notes).size
         Item("delete", "Empty Recently Deleted", if (n == 0) "Nothing deleted" else counted(n, "note"), danger = true,
-            onClick = if (n == 0) null else { { vm.emptyTrash() } })
+            onClick = { vm.emptyTrash() }, enabled = n > 0)
     },
 ))

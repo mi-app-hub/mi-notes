@@ -138,11 +138,11 @@ fun NoteMenu(vm: NotesViewModel, fromTop: Boolean, statusDp: Float, navDp: Float
                         Box(
                             Modifier.size(40.dp).clip(if (on) RoundedCornerShape(30) else CircleShape).background(swatch(c))
                                 .then(if (on) Modifier.border(2.dp, ui.cs.onSurface, RoundedCornerShape(30)) else Modifier)
-                                .touchable { vm.notes.setColor(n.id, c) },
+                                .touchable { vm.notes.setColor(n.id, c) }.swatchOf(c.label, on),
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (c == NoteColor.NONE) Sym("block", 18f, ui.cs.onSurfaceVariant, label = c.label)
-                            else if (on) Sym("check", 20f, Color.White, label = c.label)
+                            if (c == NoteColor.NONE) Sym("block", 18f, ui.cs.onSurfaceVariant)
+                            else if (on) Sym("check", 20f, inkOn(swatch(c)))
                         }
                     }
                 }

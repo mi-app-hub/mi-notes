@@ -2,6 +2,7 @@
 // the bottom rides on the keyboard.
 package com.jlees.minotes.editor
 
+import androidx.compose.foundation.clickable
 import android.util.TypedValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -129,15 +130,18 @@ fun EditorScreen(
                     val words = remember(current.body) { wordCount(current.body.text) }
                     Row(
                         Modifier.weight(1f).padding(start = 8.dp).clip(RoundedCornerShape(12.dp))
-                            .touchable { vm.ask = com.jlees.minotes.Ask.MoveNote(id) }.padding(horizontal = 8.dp, vertical = 10.dp),
+                            .clickable(onClickLabel = "Move to folder", role = androidx.compose.ui.semantics.Role.Button) { vm.ask = com.jlees.minotes.Ask.MoveNote(id) }
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // one line: the folder (it gives way first when space runs out), then the time and the length
+                        // a folder symbol says it's the note's folder, and a tap moves it
+                        Sym("folder", 16f, ui.cs.onSurfaceVariant, Modifier.padding(end = 6.dp))
                         Txt(vm.notes.folder(current.folder)?.name ?: "No Folder", 13f, ui.cs.onSurface, ui.semibold,
                             Modifier.weight(1f, fill = false), maxLines = 1)
                         Txt("  ·  ${shortDate(current.edited)}  ·  ${counted(words, "word")}", 13f, ui.cs.onSurfaceVariant, ui.regular, maxLines = 1)
                     }
-                    if (current.pinned) Sym("keep", 20f, ui.cs.primary, Modifier.padding(end = 4.dp))
+                    if (current.pinned) Sym("keep", 20f, ui.cs.primary, Modifier.padding(end = 4.dp), label = "Pinned")
                     androidx.compose.material3.IconButton(onClick = { vm.menuFor = id }, colors = IconButtonDefaults.iconButtonColors()) {
                         Sym("more_vert", 24f, ui.cs.onSurface, label = "Note options")
                     }
@@ -172,7 +176,11 @@ fun EditorScreen(
                         // the Pill's room, or the format panel's while it's open. The page already ends at the keyboard
                         // and a panel rises from the screen's bottom over it, so only the part above the keyboard counts:
                         // counted whole while the keyboard goes down, the note scrolled for room it already had
-                        val gap = maxOf(pillPx, maxOf(sheetPx, insertPx) - (imeDp() * density.density).toInt()) + pad
+                        // The Pill floats above the navigation bar (or the keyboard) with a 10dp margin, and the page
+                        // runs on behind the navigation bar: both count, or the last lines stay under it
+                        val ime = imeDp()
+                        val pillRoom = pillPx + ((maxOf(ime, navDp) - ime + 10f) * density.density).toInt()
+                        val gap = maxOf(pillRoom, maxOf(sheetPx, insertPx) - (ime * density.density).toInt()) + pad
                         v.setPadding(0, 0, 0, gap)
                         // a panel opening over the text: what you selected (or the cursor) glides up into view above it
                         val grew = gap > editor.bottomGap

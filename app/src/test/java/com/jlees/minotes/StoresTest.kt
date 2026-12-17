@@ -97,6 +97,20 @@ class StoresTest {
         saver.writeNow(); assertEquals(2, writes)
     }
 
+    @Test fun aWriteThatReadEarlierNeverLandsOverANewerOne() {
+        // a delayed write is under way when leaving the app writes the newest state from another thread
+        var state = listOf("old"); var disk: List<String>? = null
+        lateinit var saver: com.jlees.minotes.data.Saver<List<String>>
+        val other = Thread { saver.writeNow() }
+        saver = com.jlees.minotes.data.Saver(1000, { state }) { v ->
+            if (v == listOf("old")) { state = listOf("new"); other.start(); other.join(300) }
+            disk = v
+        }
+        saver.writeNow()
+        other.join()
+        assertEquals(listOf("new"), disk)
+    }
+
     @Test fun titlesBecomeSafeFileNames() {
         assertEquals("a-b- c", com.jlees.minotes.data.DataTransfer.safeName("a/b: c"))
         assertEquals("Untitled", com.jlees.minotes.data.DataTransfer.safeName("  "))

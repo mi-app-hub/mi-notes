@@ -200,7 +200,7 @@ export default function UserDocs() {
                     <GuideItem icon={<CornerOut />} title="Enter Twice Ends It" desc="Press Enter on an empty item and the list (or block) ends there; you're back to plain text." />
                     <GuideItem icon={<Undo2 size={18} />} title="Backspace at the Start" desc="Takes the bullet, number, checkbox or block off the line, keeping its text." />
                     <div id="checklists">
-                      <GuideItem icon={<CheckSquare size={18} />} title="Checklists" desc="Tap a checkbox to tick it off. With Checked Items to Bottom on (Settings › Notes), ticked items move below the rest." />
+                      <GuideItem icon={<CheckSquare size={18} />} title="Checklists" desc="Tap a checkbox to tick it off. With Checked to Bottom on (Settings › Notes), checked items move below the rest." />
                     </div>
                     <div id="blocks">
                       <GuideItem icon={<Minus size={18} />} title="Divider" desc="A line across the page, between two parts of a note." />
@@ -209,7 +209,7 @@ export default function UserDocs() {
                       <GuideItem icon={<Info size={18} />} title="Callout" desc="A tinted note with an accent bar, for the line you mustn't miss." />
                     </div>
                     <div id="attachments">
-                      <GuideItem icon={<ImageIcon size={18} />} title="Pictures and PDFs" desc="+ › Attach › Picture or PDF puts them in the note where the cursor is, each on a line of its own: a picture across the page, a PDF as a tile with its name. Tap one to see it: pinch to zoom a picture, scroll a PDF's pages, open it in another app, or remove it (Undo puts it back). Pictures are made small as they're added, so notes open quickly and backups stay small. A note's first picture shows on its card." />
+                      <GuideItem icon={<ImageIcon size={18} />} title="Pictures and PDFs" desc="+ › Attach › Picture or PDF puts them in the note where the cursor is (below the title: a title is text only), each on a line of its own: a picture across the page, a PDF as a tile with its name. Tap one to see it: pinch to zoom a picture, scroll a PDF's pages, open it in another app, or remove it (Undo puts it back). Pictures are made small as they're added, so notes open quickly and backups stay small. A note's first picture shows on its card." />
                     </div>
                     <div id="scan">
                       <GuideItem icon={<ScanText size={18} />} title="Scan Text" desc="+ › Scan › Camera takes a photo with your camera app; Files picks a picture. Its text goes in at the cursor, read on your phone: nothing is sent anywhere. Lists come in as the page has them, read from the marks themselves: boxes as a checklist (ticked ones ticked), dots and dashes as bullets, 1. and 2) as numbers, and indents as levels. A list with no marks at all comes in as bullets. Headings stay headings, two columns are read one after the other, and a table's rows come in as lines, their cells split by |. Shadows, a tilted photo and light writing on a dark board are fine. From the home page's ⋮ menu, a scan becomes a new note, its heading the title." />
@@ -234,7 +234,7 @@ export default function UserDocs() {
                   </p>
                   <div className="space-y-4 inline-block text-left w-full">
                     <div id="folders">
-                      <GuideItem icon={<FolderPlus size={18} />} title="Folders" desc="Tap a chip to see that folder, or All Notes for everything. Make one from + at the end of the chips or the ⋮ menu; hold a chip to rename or delete it (its notes move to No Folder, and Undo puts it all back)." />
+                      <GuideItem icon={<FolderPlus size={18} />} title="Folders" desc="Tap a chip to see that folder, or All Notes for everything. Make one from + at the end of the chips or the ⋮ menu; hold a chip, or open ⋮ › Folder while it's showing, to rename or delete it (its notes move to No Folder, and Undo puts it all back)." />
                     </div>
                     <div id="hold">
                       <GuideItem icon={<Hand size={18} />} title="Hold a Note" desc="Hold a note to pick it up, then drag it somewhere else (Sort By Manual keeps your order). Let go without moving for its menu." />
@@ -308,7 +308,7 @@ export default function UserDocs() {
                     Swipe the Pill right. Notes you delete wait here for 30 days (or a week, or 90 days: Settings › Recently Deleted), then they&apos;re gone for good.
                   </p>
                   <div className="space-y-4 inline-block text-left w-full">
-                    <GuideItem icon={<RotateCcw size={18} />} title="Restore" desc="Tap a note, or its restore button, to put it back where it was." />
+                    <GuideItem icon={<RotateCcw size={18} />} title="Restore" desc="Tap a note, or its restore button, to put it back where it was. Undo sends it back to Recently Deleted." />
                     <GuideItem icon={<Trash2 size={18} />} title="Delete Forever" desc="Swipe a note left. You're asked first: this one can't be undone." />
                     <GuideItem icon={<Search size={18} />} title="Search" desc="The Pill here searches your deleted notes; its ⋮ empties Recently Deleted." />
                   </div>
@@ -345,7 +345,7 @@ export default function UserDocs() {
                   <SettingItem title="Preview Lines" desc="How much of each note its card shows: 3, 6, 9 or 12 lines." />
                   <SettingItem title="Show Dates" desc="When each note was last edited, on its card." />
                   <SettingItem title="Text Size" desc="The size of the text in your notes, 80% to 160%." />
-                  <SettingItem title="Checked Items to Bottom" desc="Ticked items move below the rest of their checklist." />
+                  <SettingItem title="Checked to Bottom" desc="Checked items move below the rest of their checklist." />
                 </SettingsSection>
 
                 <SettingsSection title="Look & Feel" icon={<Palette size={20} />}>
@@ -394,6 +394,7 @@ export default function UserDocs() {
 
                 <SettingsSection title="About" icon={<BookOpen size={20} />}>
                   <SettingItem title="Check for Updates" desc="Ask GitHub for a newer version now. mi. Notes also checks by itself, at most every 12 hours." />
+                  <SettingItem title="What&apos;s New" id="setting-whats-new" desc="What changed in this version of mi. Notes, any time after its notes first showed." />
                   <SettingItem title="Gesture Walkthrough" desc="Try every swipe again, step by step." />
                   <SettingItem title="User Guide" desc="This page." />
                   <SettingItem title="Report a Bug" desc="Tell us what isn&apos;t working. Opens a form on GitHub with your mi. Notes version filled in; nothing is sent until you submit it." />

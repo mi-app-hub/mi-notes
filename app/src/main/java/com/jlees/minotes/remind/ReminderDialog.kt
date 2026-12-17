@@ -93,7 +93,9 @@ fun ReminderDialog(vm: NotesViewModel, id: String, close: () -> Unit) {
         val ms = at.atZone(zone).toInstant().toEpochMilli()
         vm.notes.setReminder(id, Reminder(ms, repeat))
         close()
-        Notices.show("Reminder set for ${reminderLabel(ctx, ms)}", done = true)
+        // when it rings next: a repeat's first time from a time that's passed is its next one
+        val next = com.jlees.minotes.notes.nextTime(Reminder(ms, repeat), System.currentTimeMillis()) ?: ms
+        Notices.show("Reminder set for ${reminderLabel(ctx, next)}", done = true)
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             permission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
@@ -118,7 +120,7 @@ fun ReminderDialog(vm: NotesViewModel, id: String, close: () -> Unit) {
                     Txt(com.jlees.minotes.notes.nextTime(r, System.currentTimeMillis())?.let { reminderLabel(ctx, it) } ?: "Rang ${reminderLabel(ctx, r.at)}", 15f, ui.cs.onPrimaryContainer, ui.semibold, maxLines = 2)
                     Txt(r.repeat.label, 12f, ui.cs.onPrimaryContainer.copy(alpha = 0.75f), ui.regular, maxLines = 1, pan = false)
                 }
-                androidx.compose.material3.TextButton(onClick = { vm.notes.setReminder(id, null); close(); Notices.show("Reminder removed", done = true) }) {
+                androidx.compose.material3.TextButton(onClick = { vm.notes.setReminder(id, null); close(); Notices.current = com.jlees.minotes.ui.common.Undo("Reminder removed") { vm.notes.setReminder(id, r) } }) {
                     Txt("Remove", 14f, ui.cs.error, ui.bold)
                 }
             }
@@ -131,7 +133,9 @@ fun ReminderDialog(vm: NotesViewModel, id: String, close: () -> Unit) {
         // fields, a row each: what it is, then its value; each opens its own picker
         androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PickerField("calendar_today", "Date", dayName) { calendar = true }
-            PickerField("schedule", "Time", LocalTime.of(time.hour, time.minute).format(timeName)) { clock = true }
+            // a time that's passed already shows it before Set says so (a repeat carries it on to its next time instead)
+            val passed = repeat == Repeat.NONE && day.atTime(time.hour, time.minute).isBefore(now)
+            PickerField("schedule", "Time", LocalTime.of(time.hour, time.minute).format(timeName).let { if (passed) "Passed · $it" else it }, problem = passed) { clock = true }
             var repeats by remember { mutableStateOf(false) }
             androidx.compose.foundation.layout.Box {
                 PickerField("repeat", "Repeat", repeat.label) { repeats = true }
@@ -198,7 +202,7 @@ private fun QuickRow(icon: String, label: String, detail: String, onClick: () ->
 
 /** A picker that looks like a field (mi-brand), a whole row: what it is, its value at the end, opening its own picker. */
 @Composable
-private fun PickerField(icon: String, label: String, value: String, onClick: () -> Unit) {
+private fun PickerField(icon: String, label: String, value: String, problem: Boolean = false, onClick: () -> Unit) {
     val ui = LocalUi.current
     androidx.compose.foundation.layout.Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp)).background(ui.cs.surfaceContainerHighest)
@@ -207,7 +211,7 @@ private fun PickerField(icon: String, label: String, value: String, onClick: () 
     ) {
         Sym(icon, 20f, ui.cs.onSurfaceVariant, Modifier.padding(end = 12.dp))
         Txt(label, 15f, ui.cs.onSurface, ui.semibold, Modifier.padding(end = 8.dp), maxLines = 1, pan = false)
-        Txt(value, 15f, ui.cs.onSurfaceVariant, ui.regular, Modifier.weight(1f), maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.End, pan = false)
+        Txt(value, 15f, if (problem) ui.cs.error else ui.cs.onSurfaceVariant, ui.regular, Modifier.weight(1f), maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.End, pan = false)
         Sym("chevron_right", 20f, ui.cs.onSurfaceVariant, Modifier.padding(start = 4.dp))
     }
 }

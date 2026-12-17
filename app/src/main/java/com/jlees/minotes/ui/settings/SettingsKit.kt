@@ -14,6 +14,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.jlees.minotes.ui.common.*
 
 /** A setting row: [label] and [keywords] are what search matches; [content] draws it. [header]: see [SettingsHeading]. */
@@ -53,11 +58,23 @@ fun Item(
     onClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, below: (@Composable () -> Unit)? = null,
     /** In place of [icon]'s tonal circle: a 40dp tile of the row's own (another mi. app's icon in More mi. Apps). */
     leading: (@Composable () -> Unit)? = null,
+    /** A switch row: on or off, read out as one by a screen reader. */
+    toggled: Boolean? = null,
+    /** A row that opens options under itself: whether they're showing, read out by a screen reader. */
+    expanded: Boolean? = null,
+    /** Nothing to do now (Empty Recently Deleted with nothing in it): it looks it, at 38%. */
+    enabled: Boolean = true,
 ) {
     val ui = LocalUi.current
-    Column(Modifier.fillMaxWidth()) {
+    val target = when {
+        onClick == null || !enabled -> Modifier
+        toggled != null -> Modifier.toggleable(toggled, interactionSource = null, indication = androidx.compose.material3.ripple(), role = Role.Switch) { onClick() }
+        else -> Modifier.touchable(onClick = onClick)
+            .then(if (expanded != null) Modifier.semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" } else Modifier)
+    }
+    Column(Modifier.fillMaxWidth().then(if (enabled) Modifier else Modifier.alpha(0.38f))) {
         Row(
-            Modifier.fillMaxWidth().then(if (onClick != null) Modifier.touchable(onClick = onClick) else Modifier)
+            Modifier.fillMaxWidth().then(target)
                 .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -77,7 +94,7 @@ fun Item(
 
 @Composable
 fun SwitchItem(icon: String, title: String, subtitle: String?, value: Boolean, onChange: (Boolean) -> Unit) =
-    Item(icon, title, subtitle, onClick = { onChange(!value) }, trailing = { MiSwitch(value, null) })
+    Item(icon, title, subtitle, onClick = { onChange(!value) }, trailing = { MiSwitch(value, null) }, toggled = value)
 
 @Composable
 fun ChoiceItem(icon: String, title: String, subtitle: String?, options: List<Pair<String, String>>, value: String, onPick: (String) -> Unit) =
@@ -111,7 +128,7 @@ fun ExpandItem(icon: String, title: String, subtitle: String?, value: String?, d
     val ui = LocalUi.current
     var open by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().animateContentSize()) {
-        Item(icon, title, subtitle, danger = danger, onClick = { open = !open }, trailing = {
+        Item(icon, title, subtitle, danger = danger, onClick = { open = !open }, expanded = open, trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (value != null) Txt(value, 14f, ui.cs.onSurfaceVariant, ui.semibold, Modifier.padding(end = 4.dp))
                 Chevron(open, 22f, ui.cs.onSurfaceVariant)

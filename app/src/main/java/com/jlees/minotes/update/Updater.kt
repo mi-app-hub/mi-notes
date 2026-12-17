@@ -10,8 +10,15 @@ import com.jlees.minotes.BuildConfig
 import com.jlees.minotes.NotesViewModel
 import com.jlees.minotes.ui.common.Notices
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 class Updater(private val vm: NotesViewModel) {
+    /** Asking GitHub now (Check for Updates says so, and another tap waits for this one). */
+    var checking by androidx.compose.runtime.mutableStateOf(false); private set
+    /** An update coming down: a second Install waits for it rather than starting over on the same file. */
+    var downloading by androidx.compose.runtime.mutableStateOf(false); private set
+
     /** At launch: ask GitHub for a newer release and offer to install it. */
     fun checkQuietly() = vm.viewModelScope.launch {
         if (BuildConfig.DEBUG) return@launch // dev builds are a separate app; releases can't update them
@@ -28,12 +35,15 @@ class Updater(private val vm: NotesViewModel) {
 
     /** Settings › About: check now, and say so when there's nothing new. */
     fun checkNow() = vm.viewModelScope.launch {
+        if (checking) return@launch
         val current = BuildConfig.VERSION_NAME
         if (BuildConfig.DEBUG) {
             vm.ask = Ask.Alert("Development Build", "mi. Notes dev ($current) is a separate app for development and doesn't update from GitHub releases.")
             return@launch
         }
-        Updates.check(current)
+        checking = true
+        val result = try { Updates.check(current) } finally { checking = false }
+        result
             .onSuccess { release -> if (release != null) offer(release) else vm.ask = Ask.Alert("Up to Date", "mi. Notes $current is the latest version.") }
             .onFailure { vm.ask = Ask.Alert("Couldn't Check for Updates", "GitHub couldn't be reached. Check your connection and try again.") }
     }
@@ -47,8 +57,11 @@ class Updater(private val vm: NotesViewModel) {
     }
 
     private fun install(release: Release) = vm.viewModelScope.launch {
-        Notices.show("Downloading update…")
+        if (downloading) return@launch
+        downloading = true
+        val n = Notices.working("Downloading update…") // until Android's installer opens
         runCatching { Updates.downloadAndInstall(vm.getApplication<Application>(), release) }
+            .also { downloading = false; Notices.done(n) }
             .onFailure { vm.ask = Ask.Alert("Couldn't Update", "The update couldn't be downloaded. Check your connection and try again.") }
     }
 }

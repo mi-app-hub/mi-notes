@@ -237,6 +237,11 @@ private fun ColumnScope.HomeMenu(vm: NotesViewModel, scan: Scanner, close: () ->
     SectionHeader(null, "View")
     Box(Modifier.segment(0, 2)) { ChoiceItem("grid_view", "Layout", null, s.layout) { vm.updateSettings { copy(layout = it) } } }
     Box(Modifier.segment(1, 2)) { ChoiceItem("sort", "Sort By", null, s.sort) { vm.updateSettings { copy(sort = it) } } }
+    // the folder showing: renaming or deleting it (also a long press on its chip)
+    vm.notes.folder(vm.folder)?.let { f ->
+        SectionHeader(null, "Folder")
+        Box(Modifier.segment(0, 1)) { Item("folder", f.name, "Rename or delete", onClick = { close(); vm.ask = Ask.FolderMenu(f.id) }) }
+    }
 }
 
 /** A plain AnimatedVisibility, called from here (inside a Column, the Column-only overload would be picked). */

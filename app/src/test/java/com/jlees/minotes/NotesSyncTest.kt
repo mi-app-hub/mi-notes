@@ -29,6 +29,8 @@ class NotesSyncTest {
         class F(val id: String, var name: String, var parent: String, val props: MutableMap<String, String>, val folder: Boolean, var content: String?, var trashed: Boolean = false)
         val files = LinkedHashMap<String, F>()
         var onDownload: (String) -> Unit = {}
+        /** Runs once Drive has made a change (a sync cut short right after: throw). */
+        var afterUpdate: () -> Unit = {}
         private var next = 0
         private fun json(f: F): JsonObject = buildJsonObject {
             put("id", f.id); put("name", f.name); put("parents", JsonArray(listOf(JsonPrimitive(f.parent))))
@@ -45,6 +47,7 @@ class NotesSyncTest {
         override fun update(id: String, name: String?, props: Map<String, String>?, trashed: Boolean?, from: String?, to: String?, content: String?): JsonObject {
             val f = files.getValue(id)
             name?.let { f.name = it }; props?.let { f.props.putAll(it) }; content?.let { f.content = it }
+            afterUpdate()
             if (to != null && to != from) f.parent = to
             if (trashed != null) {
                 f.trashed = trashed
@@ -97,6 +100,48 @@ class NotesSyncTest {
         // the next sync sees both changed: the phone's stays, the web's comes in beside it
         assertEquals("a typed on the phone", text(a.id))
         assertTrue(notes.notes.any { it.title == "A (from Google Drive)" && it.body.text == "a from the web" })
+    }
+
+    @Test fun aNoteTypedInWhileItsOwnTextComesDownKeepsWhatWasTyped() {
+        val a = notes.create(null, RichText("a"), "A")
+        sync()
+        drive.noteFile(a.id).content = "# A\n\nfrom the web"
+        drive.onDownload = { notes.edit(a.id, "A", RichText("typed on the phone")) }
+        sync()
+        assertEquals("typed on the phone", text(a.id)) // the phone wins: never replaced by what was coming down
+        drive.onDownload = {}
+        sync()
+        assertEquals("typed on the phone", text(a.id))
+        assertTrue(notes.notes.any { it.title == "A (from Google Drive)" && it.body.text == "from the web" }) // and nothing's lost
+    }
+
+    @Test fun aSyncCutShortPartwayKeepsTheNotesItAlreadySent() {
+        val a = notes.create(null, RichText("a"), "A")
+        val b = notes.create(null, RichText("b"), "B")
+        sync()
+        notes.edit(a.id, "A", RichText("a2")); notes.edit(b.id, "B", RichText("b2"))
+        var updates = 0
+        drive.afterUpdate = { if (++updates == 2) throw com.jlees.minotes.sync.DriveException(0, "offline") } // the second note fails
+        runBlocking { sync.run { null } }
+        drive.afterUpdate = {}
+        // B went up first (first in the list), then A failed; B is edited again before the next good sync
+        notes.edit(b.id, "B", RichText("b2 again"))
+        sync()
+        assertEquals(false, notes.notes.any { it.title.endsWith("(from Google Drive)") }) // it knew that note was in step
+        assertEquals(2, notes.notes.size)
+    }
+
+    @Test fun aSyncCutShortAfterSendingAnEditDoesntCopyTheNoteNextTime() {
+        val a = notes.create(null, RichText("a"), "A")
+        sync()
+        notes.edit(a.id, "A", RichText("edited"))
+        // the app closed right after Drive took the edit, before the sync could note it
+        drive.afterUpdate = { throw com.jlees.minotes.sync.DriveException(0, "closed") }
+        runBlocking { sync.run { null } }
+        drive.afterUpdate = {}
+        sync()
+        assertEquals(listOf("edited"), notes.notes.map { it.body.text }) // in step: no "(from Google Drive)" copy
+        assertTrue(drive.noteFile(a.id).content!!.contains("edited"))
     }
 
     @Test fun theNoteOpenInTheEditorIsNotReplacedUnderTheCursor() {

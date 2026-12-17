@@ -139,8 +139,11 @@ fun planNotes(
             // its file is gone from Drive altogether (deleted for good there, not just trashed): put it back
             r == null -> out += if (n.deletedAt == null) NoteAction.Upload(n.id) else NoteAction.Forget(n.id)
             else -> {
-                val lText = localMd5(n) != s.localMd5
+                val md5 = localMd5(n)
+                val lText = md5 != s.localMd5
                 val rText = r.md5 != s.remoteMd5
+                // both changed to the same text (a sync cut short after sending the phone's): in step, nothing to send or copy
+                val same = r.md5 == md5
                 val lm = localMeta(n); val rm = remoteMeta(r)
                 val base = Meta(s.folder, s.pinned, s.color, s.deleted, s.reminder)
                 // field by field, the side that changed it since the last sync wins; when both did, the phone does
@@ -151,9 +154,9 @@ fun planNotes(
                     deleted = pick(base.deleted, lm.deleted, rm.deleted),
                     reminder = pick(base.reminder, lm.reminder, rm.reminder),
                 )
-                val conflict = lText && rText
+                val conflict = lText && rText && !same
                 if (lText || rText || merged != lm || merged != rm)
-                    out += NoteAction.Update(n.id, r.id, pullText = rText && !lText, pushText = lText, conflict = conflict, merged = merged, local = lm, remote = rm)
+                    out += NoteAction.Update(n.id, r.id, pullText = rText && !lText && !same, pushText = lText && !same, conflict = conflict, merged = merged, local = lm, remote = rm)
             }
         }
     }

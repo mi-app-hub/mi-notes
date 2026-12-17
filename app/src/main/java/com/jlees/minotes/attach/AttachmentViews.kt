@@ -2,6 +2,10 @@
 // and the viewer they open in (a picture to pinch and zoom, a PDF's pages to scroll).
 package com.jlees.minotes.attach
 
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -162,7 +166,13 @@ private fun ZoomablePicture(vm: NotesViewModel, a: Attachment) {
             .pointerInput(Unit) { detectTapGestures(onDoubleTap = { if (zoom > 1f) { zoom = 1f; pan = Offset.Zero } else zoom = 2.5f }) },
         contentAlignment = Alignment.Center,
     ) {
-        if (picture == null) Sym("image", 40f, Color.White.copy(alpha = 0.6f))
+        if (picture == null) {
+            // not here at all (still on another phone, sync bringing it) says so; one that's here is still loading
+            val ctx = LocalContext.current
+            val missing = remember(a.file, vm.sync.filesArrived) { Attachments.file(ctx, a)?.exists() != true }
+            if (missing) Txt("This picture isn't on this phone yet", 14f, Color.White, LocalUi.current.semibold, Modifier.padding(32.dp))
+            else Sym("image", 40f, Color.White.copy(alpha = 0.6f))
+        }
         else Image(picture, a.name, Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y }, contentScale = ContentScale.Fit)
     }
 }
@@ -175,11 +185,38 @@ private fun PdfPages(vm: NotesViewModel, a: Attachment) {
     val widthPx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
     if (count <= 0) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (count == 0) Txt(if (f == null) "This PDF isn't on this phone yet" else "This PDF can't be shown here. Open it in another app", 14f, Color.White, LocalUi.current.semibold, Modifier.padding(32.dp))
+            if (count < 0) androidx.compose.material3.CircularProgressIndicator(color = Color.White)
+            else Txt(if (f == null) "This PDF isn't on this phone yet" else "This PDF can't be shown here. Open it in another app", 14f, Color.White, LocalUi.current.semibold, Modifier.padding(32.dp))
         }
         return
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 72.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    // two fingers zoom the pages (small print). Unzoomed, the list scrolls and the viewer swipes to the next attachment
+    // as usual; zoomed, a finger moves the pages itself (every way, so nothing turns the page under it): first across
+    // the zoomed edges, then on through the list
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var pan by remember { mutableStateOf(Offset.Zero) }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize()
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                do {
+                    val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    if (e.changes.count { it.pressed } >= 2) zoom = (zoom * e.calculateZoom()).coerceIn(1f, 4f)
+                    if (zoom > 1f) {
+                        val roomX = size.width * (zoom - 1f) / 2f; val roomY = size.height * (zoom - 1f) / 2f
+                        val want = pan + e.calculatePan()
+                        val y = want.y.coerceIn(-roomY, roomY)
+                        pan = Offset(want.x.coerceIn(-roomX, roomX), y)
+                        if (want.y != y) list.dispatchRawDelta(-(want.y - y) / zoom) // past the edge: on through the pages
+                        e.changes.forEach { it.consume() }
+                    } else pan = Offset.Zero
+                } while (e.changes.any { it.pressed })
+            }
+        }
+        .graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y },
+        state = list,
+        contentPadding = PaddingValues(top = 72.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         items(count) { page ->
             val bmp by produceState<ImageBitmap?>(null, f, page) { value = withContext(Dispatchers.IO) { runCatching { Attachments.pdfPage(f!!, page, widthPx)?.asImageBitmap() }.getOrNull() } }
             Box(Modifier.widthIn(max = 900.dp).fillMaxWidth().aspectRatio(bmp?.let { it.width.toFloat() / it.height } ?: 0.77f).background(Color.White)) {

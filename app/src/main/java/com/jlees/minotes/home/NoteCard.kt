@@ -129,8 +129,8 @@ fun NoteCardView(n: Note, previewLines: Int, showDate: Boolean, lifted: Boolean,
         Column(Modifier.padding(16.dp).then(if (uniform) Modifier.weight(1f) else Modifier)) {
         if (title != null || n.pinned || n.locked) Row(verticalAlignment = Alignment.Top) {
             Txt(title ?: "", 16f, ui.cs.onSurface, ui.bold, Modifier.weight(1f), maxLines = 2)
-            if (n.locked) Sym("lock", 16f, ui.cs.onSurfaceVariant, Modifier.padding(start = 6.dp, top = 2.dp))
-            if (n.pinned) Sym("keep", 16f, ui.cs.primary, Modifier.padding(start = 6.dp, top = 2.dp))
+            if (n.locked) Sym("lock", 16f, ui.cs.onSurfaceVariant, Modifier.padding(start = 6.dp, top = 2.dp), label = "Locked")
+            if (n.pinned) Sym("keep", 16f, ui.cs.primary, Modifier.padding(start = 6.dp, top = 2.dp), label = "Pinned")
         }
         val top = if (title != null || n.pinned) 6.dp else 0.dp
         if (lines.isNotEmpty() && uniform) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.padding(top = top).weight(1f).fillMaxWidth()) {
@@ -182,8 +182,8 @@ fun NoteRowView(n: Note, showDate: Boolean, lifted: Boolean, pressed: Boolean, g
                 if (sub != null) Txt(sub, 12f, ui.cs.onSurfaceVariant, ui.regular, maxLines = 1)
             }
         }
-        if (n.locked) Sym("lock", 18f, ui.cs.onSurfaceVariant, Modifier.padding(start = 8.dp))
-        if (n.pinned) Sym("keep", 18f, ui.cs.primary, Modifier.padding(start = 8.dp))
+        if (n.locked) Sym("lock", 18f, ui.cs.onSurfaceVariant, Modifier.padding(start = 8.dp), label = "Locked")
+        if (n.pinned) Sym("keep", 18f, ui.cs.primary, Modifier.padding(start = 8.dp), label = "Pinned")
     }
 }
 

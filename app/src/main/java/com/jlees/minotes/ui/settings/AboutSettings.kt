@@ -26,7 +26,12 @@ private const val PRIVACY_URL = "https://mi-app-hub.github.io/mi-notes/privacy"
 fun aboutSection(vm: NotesViewModel) = SettingsSection("about", "About", "info", "Updates, help, feedback, credits", listOf(
     SettingsHeading("mi. Notes"),
     SettingsRow("Check for Updates", "version update") {
-        Item("restart_alt", "Check for Updates", "mi. Notes ${BuildConfig.VERSION_NAME}", onClick = { vm.updater.checkNow() })
+        val u = vm.updater
+        Item("restart_alt", "Check for Updates", when { u.checking -> "Checking…"; u.downloading -> "Downloading update…"; else -> "mi. Notes ${BuildConfig.VERSION_NAME}" },
+            onClick = { vm.updater.checkNow() })
+    },
+    SettingsRow("What's New", "whats new release notes changes changelog version") {
+        Item("star", "What's New", "What changed in mi. Notes ${BuildConfig.VERSION_NAME}", onClick = { vm.whatsNew.showAgain() })
     },
     SettingsHeading("Help & Feedback"),
     SettingsRow("Gesture Walkthrough", "help gestures intro tutorial tour guide") {

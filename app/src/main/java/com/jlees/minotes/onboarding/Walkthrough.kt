@@ -7,6 +7,11 @@
 // (Settings.walkthroughSeen), and again from Settings › About › Gesture Walkthrough.
 package com.jlees.minotes.onboarding
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -110,11 +115,12 @@ fun Walkthrough(vm: NotesViewModel) {
     val lit = remember { mutableStateListOf<Task>() }
     fun finish() = vm.updateSettings { copy(walkthroughSeen = true) }
     fun advance() { val i = steps.indexOf(step); if (i < steps.lastIndex) { step = steps[i + 1]; stepDone = false; lit.clear() } }
+    val advancing = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) } // a done step moving on, which Back calls off (kept across recompositions)
     fun complete() {
         if (stepDone) return
         stepDone = true; haptics?.tick()
         val at = step
-        scope.launch { delay(900); if (step == at) advance() }
+        advancing[0] = scope.launch { delay(900); if (step == at) advance() }
     }
     fun rowsDone() = step.chips.filterNot { it.leaves }.all { it in lit }
     fun light(t: Task) {
@@ -122,7 +128,6 @@ fun Walkthrough(vm: NotesViewModel) {
         lit += t; haptics?.tick()
         if (step.chips.all { it in lit }) complete()
     }
-    BackHandler { finish() }
 
     // ---- the copy's state
     val notes = remember { mutableStateListOf(*GUIDE_NOTES.toTypedArray()) }
@@ -140,6 +145,26 @@ fun Walkthrough(vm: NotesViewModel) {
     val cardRects = remember { mutableStateMapOf<String, Rect>() }
     val noteId = "guide_2" // the note the tour opens
     LaunchedEffect(step) { pageP.snapTo(0f); pageOpened = false }
+    // Back does what it does in the app (closes the page or note open), else goes back a step; Skip ends the tour
+    BackHandler {
+        val i = steps.indexOf(step)
+        when {
+            step.page != null && pageP.value > 0f -> {
+                scope.launch { pageP.animateTo(0f, Motion.switcher) }
+                if (rowsDone()) step.chips.firstOrNull { it.leaves }?.let(::light)
+            }
+            // Back to Your Notes is learning just this: Back works as the swipe does
+            step == Step.BACK && open.value > 0f -> scope.launch { open.animateTo(0f, Motion.exit(220)); complete() }
+            i == 0 -> finish()
+            else -> {
+                // the step before, set as it starts: the note open for the steps inside it, closed for the rest
+                advancing[0]?.cancel()
+                val prev = steps[i - 1]
+                step = prev; stepDone = false; lit.clear(); undone = false
+                scope.launch { open.snapTo(if (prev == Step.UNDO || prev == Step.BACK) 1f else 0f) }
+            }
+        }
+    }
 
     Box(Modifier.fillMaxSize().zIndex(1000f).background(homeBackground()).blockTouches()) {
         val topPad = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
@@ -247,7 +272,7 @@ fun Walkthrough(vm: NotesViewModel) {
         // ---- the step's page, sliding in from its side with the finger
         val page = step.page
         if (page != null && pageP.value > 0f) GuidePage(
-            page, pageP.value, onPill = { pagePillRect = it }, onRow = { rowRect = it }, onRestore = { light(Task.RESTORE) }, onDeleteForever = { light(Task.DELETE_FOREVER) },
+            page, vm.settings.keepDeleted, pageP.value, onPill = { pagePillRect = it }, onRow = { rowRect = it }, onRestore = { light(Task.RESTORE) }, onDeleteForever = { light(Task.DELETE_FOREVER) },
             pillSwipe = Modifier.panGesture(
                 enabled = true,
                 onMove = { x, _ -> if (rowsDone()) { val pull = (if (page.fromLeft) -x else x) / screenW; scope.launch { pageP.snapTo((1f - pull).coerceIn(0f, 1f)) } } },
@@ -321,13 +346,16 @@ fun Walkthrough(vm: NotesViewModel) {
                     .shadow(8.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(ui.cs.surfaceContainerHigh).padding(20.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.weight(1f).clearAndSetSemantics { contentDescription = "Step ${steps.indexOf(step) + 1} of ${steps.size}" }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         steps.forEach { s -> Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(if (steps.indexOf(s) <= steps.indexOf(step)) ui.cs.primary else ui.cs.outlineVariant)) }
                     }
                     if (step != Step.DONE) TextButton(onClick = ::finish, Modifier.padding(start = 8.dp)) { Txt("Skip", 15f, ui.cs.primary, ui.semibold) }
                 }
-                Txt(step.title, 22f, ui.cs.onSurface, ui.extrabold, Modifier.padding(top = 8.dp))
-                Txt(if (pageP.value >= 1f && step.inside.isNotEmpty()) step.inside else step.text, 15f, ui.cs.onSurfaceVariant, ui.regular, Modifier.padding(top = 4.dp), lineHeight = 22f)
+                // a new step (or what to try inside its page) is read out as it comes: just these words, not the whole card
+                Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+                    Txt(step.title, 22f, ui.cs.onSurface, ui.extrabold, Modifier.padding(top = 8.dp))
+                    Txt(if (pageP.value >= 1f && step.inside.isNotEmpty()) step.inside else step.text, 15f, ui.cs.onSurfaceVariant, ui.regular, Modifier.padding(top = 4.dp), lineHeight = 22f)
+                }
                 // a page's checklist shows once it's open; going back joins it once its row task is done
                 val shown = when {
                     page == null -> step.chips
@@ -353,6 +381,7 @@ fun Walkthrough(vm: NotesViewModel) {
                                 Step.BACK -> open.snapTo(0f)
                                 else -> pageP.snapTo(0f)
                             }
+                            advancing[0]?.cancel() // (a done step's own move on, so it can't move twice)
                             advance()
                         }
                     }) { Txt("Next", 15f, ui.cs.onSurfaceVariant, ui.semibold) }
@@ -408,7 +437,7 @@ private fun GuideNote(p: Float, from: Rect?, undone: Boolean, onTool: (Rect) -> 
 
 /** A copy of Recently Deleted or Settings, [p] of the way in from its side, with its search Pill at the bottom. */
 @Composable
-private fun GuidePage(page: Page, p: Float, onPill: (Rect) -> Unit, onRow: (Rect) -> Unit, onRestore: () -> Unit, onDeleteForever: () -> Unit, pillSwipe: Modifier) {
+private fun GuidePage(page: Page, keep: com.jlees.minotes.data.KeepDeleted, p: Float, onPill: (Rect) -> Unit, onRow: (Rect) -> Unit, onRestore: () -> Unit, onDeleteForever: () -> Unit, pillSwipe: Modifier) {
     val ui = LocalUi.current
     Box(
         Modifier.fillMaxSize().zIndex(6f)
@@ -421,18 +450,18 @@ private fun GuidePage(page: Page, p: Float, onPill: (Rect) -> Unit, onRow: (Rect
                 Box(Modifier.size(48.dp).clip(CircleShape).background(ui.cs.secondaryContainer), contentAlignment = Alignment.Center) { Sym("close", 24f, ui.cs.onSecondaryContainer) }
             }
             if (page == Page.TRASH) {
-                Txt("Notes stay here for 30 days, then they're gone for good.", 13f, ui.cs.onSurfaceVariant, ui.regular, Modifier.padding(top = 12.dp, end = 12.dp), lineHeight = 18f)
+                Txt("Notes stay here for ${keep.label.lowercase()}, then they're gone for good.", 13f, ui.cs.onSurfaceVariant, ui.regular, Modifier.padding(top = 12.dp, end = 12.dp), lineHeight = 18f)
                 // the app's own swipe row: right restores, left deletes for good. Deleting asks first in the app; here
                 // the practice note says no and springs back, so it's still there for the other swipe
                 SwipeActionRow(
                     64.dp, onDelete = {}, Modifier.padding(top = 16.dp, end = 12.dp).onGloballyPositioned { onRow(it.boundsInRoot()) },
-                    onEdit = onRestore, editIcon = "restore_from_trash", editLabel = "Restore", askDelete = { answer -> onDeleteForever(); answer(false) },
+                    onEdit = onRestore, editIcon = "restore_from_trash", editLabel = "Restore", deleteLabel = "Delete Forever", askDelete = { answer -> onDeleteForever(); answer(false) },
                 ) {
                     Row(Modifier.fillMaxWidth().height(64.dp).background(ui.cs.surfaceContainerLow).padding(horizontal = 15.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.padding(end = 15.dp).size(44.dp).clip(CircleShape).background(rowTileColor()), contentAlignment = Alignment.Center) { Sym("sticky_note_2", 22f, ui.cs.onSurfaceVariant) }
                         Column(Modifier.weight(1f)) {
                             Txt("Old list", 16f, ui.cs.onSurface, ui.bold, maxLines = 1)
-                            Txt("30 days left", 12f, ui.cs.primary, ui.semibold, maxLines = 1)
+                            Txt("${com.jlees.minotes.notes.counted(keep.days, "day")} left", 12f, ui.cs.primary, ui.semibold, maxLines = 1)
                         }
                     }
                 }

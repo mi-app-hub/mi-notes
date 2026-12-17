@@ -32,9 +32,9 @@
 - **One Pill for everything**: tap + for a new note, hold to search, swipe for Settings or Recently Deleted. In a note it becomes your toolbar: swipe right to undo, left to redo, up to go back.
 - **One note, one text**: the title is simply the first line, so you can select across it, and a note with a blank first line has no title.
 - **Rich text**: Title, Heading and Subheading styles; bold, italic, underline, strikethrough; any text size you type; text colours and highlights; alignment. All on one small panel where the keyboard was.
-- **Lists that behave**: bullets, numbers and checklists carry on with Enter and end with Enter twice, six levels deep. Ticked items can move to the bottom.
+- **Lists that behave**: bullets, numbers and checklists carry on with Enter and end with Enter twice, six levels deep. Checked items can move to the bottom.
 - **Dividers, quotes, code blocks and callouts** from the toolbar's +. They export to Markdown as `---`, `> `, fenced code and GitHub's `> [!NOTE]`, and come back the same way.
-- **Pictures and PDFs** anywhere in a note from the toolbar's + › Attach: tap one to zoom it or scroll its pages. Pictures are made small as they're added.
+- **Pictures and PDFs** anywhere in a note's text from the toolbar's + › Attach: tap one to zoom it or scroll its pages. Pictures are made small as they're added.
 - **Scan text** from a photo or a picture, read on your phone, lists and all: boxes become a checklist (ticked ones ticked), dots and dashes bullets, numbers a numbered list, read from the marks on the page. Into the note you're writing from the toolbar's +, or a new note from the ⋮ menu.
 - **Folders, pins, colours and #tags**: pick a folder from its chip, hold a note to rearrange it, give notes a colour, and write #tags anywhere. Search narrows by tag, date, and what's in a note.
 - **Reminders**: once or repeating, as a notification that opens the note.

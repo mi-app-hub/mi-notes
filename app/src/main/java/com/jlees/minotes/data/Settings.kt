@@ -127,11 +127,13 @@ data class Settings(
 
 /**
  * A backup's settings, in place of [current], except what belongs to this phone: the folder it was showing, when it
- * last checked for updates, the last What's New it showed, and Google Drive sync (and its account).
+ * last checked for updates, the last What's New it showed, Google Drive sync (and its account), and App Lock (it takes
+ * a fingerprint to turn off, and a backup made without it mustn't).
  */
 fun Settings.importedOver(current: Settings) =
     copy(lastFolder = current.lastFolder, lastUpdateCheck = current.lastUpdateCheck, lastSeenVersion = current.lastSeenVersion,
-        driveSync = current.driveSync, driveAccount = current.driveAccount, notificationsAsked = current.notificationsAsked).sanitized().migrated()
+        driveSync = current.driveSync, driveAccount = current.driveAccount, notificationsAsked = current.notificationsAsked,
+        appLock = current.appLock, lockAfter = current.lockAfter).sanitized().migrated()
 
 /** Whether long text pans in [area] (Pan Overflowed Text on, and that place picked). */
 fun Settings.pans(area: PanArea) = panLongText && area in panAreas

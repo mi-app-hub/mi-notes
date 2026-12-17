@@ -50,6 +50,7 @@ import kotlinx.coroutines.delay
 internal fun syncStatus(running: Boolean, problem: String?, lastSync: Long, now: Long): Pair<String, String> = when {
     running -> "sync" to "Syncing…"
     problem == NotesSync.SIGNED_OUT -> "cloud" to "Sign in again"
+    problem == NotesSync.OFFLINE -> "cloud_off" to "Offline"
     problem != null -> "cloud" to "Not synced"
     lastSync == 0L -> "cloud" to "Not synced yet"
     now - lastSync < 60_000 -> "cloud" to "Synced just now"
@@ -75,7 +76,9 @@ fun SyncStatus(vm: NotesViewModel) {
     val signIn = rememberSignIn { email -> vm.syncTurnedOn(email) }
     val bad = s.problem != null
     Capsule(icon, text, if (bad) ui.cs.error else ui.cs.primary, if (bad) ui.cs.error else ui.cs.onSurfaceVariant,
-        "Google Drive: $text. Tap to sync now", turning = s.running) { if (s.problem == NotesSync.SIGNED_OUT) signIn() else vm.syncNow(announce = true) }
+        // why it didn't sync is read out too (the capsule has room for only a word or two)
+        if (s.problem == NotesSync.SIGNED_OUT) "Google Drive: ${s.problem}. Tap to sign in"
+        else "Google Drive: $text. ${s.problem?.let { "$it. " } ?: ""}Tap to sync now", turning = s.running) { if (s.problem == NotesSync.SIGNED_OUT) signIn() else vm.syncNow(announce = true) }
 }
 
 /** The capsule itself: a symbol (turning while [turning]) and a few words, pressed like the app's other tiles. */

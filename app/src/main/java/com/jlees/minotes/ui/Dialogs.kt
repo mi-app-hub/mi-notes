@@ -91,7 +91,7 @@ private fun NameDialog(title: String, initial: String, placeholder: String, clos
     val ok = !requireText || text.isNotBlank()
     DialogCard(title, actions = {
         DialogAction("Cancel") { close() }
-        DialogAction(confirm) { if (ok) { close(); onSave(text.trim()) } }
+        DialogAction(confirm, enabled = ok) { close(); onSave(text.trim()) }
     }) { ClearableField(text, { text = it }, fr, placeholder = placeholder) }
 }
 

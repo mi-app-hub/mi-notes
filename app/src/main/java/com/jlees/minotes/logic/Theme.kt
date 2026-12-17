@@ -7,14 +7,15 @@ const val DYNAMIC_ACCENT = "dynamic"
 const val GRAY_ACCENT = "#8E8E93"
 /** mi. Notes' own colour, its icon's yellow: the default accent. */
 const val NOTES_YELLOW = "#FFCC00"
-val ACCENTS = listOf(
-    GRAY_ACCENT, // gray (monochrome scheme)
-    "#3D9BFF",   // blue: mi. Browser's Sky blue
-    "#34C759",   // green
-    "#FF3B30",   // red
-    "#FF9500",   // orange
-    NOTES_YELLOW, // yellow
-    "#AF52DE",   // purple
+/** The accents, in the picker's order, each with what a screen reader calls it. */
+val ACCENTS = mapOf(
+    GRAY_ACCENT to "Gray", // monochrome scheme
+    "#3D9BFF" to "Blue",   // mi. Browser's Sky blue
+    "#34C759" to "Green",
+    "#FF3B30" to "Red",
+    "#FF9500" to "Orange",
+    NOTES_YELLOW to "Yellow",
+    "#AF52DE" to "Purple",
 )
 
 /** "#RRGGBB" → ARGB long, mi. Notes' yellow when invalid. */

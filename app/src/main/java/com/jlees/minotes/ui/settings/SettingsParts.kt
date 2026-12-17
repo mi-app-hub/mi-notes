@@ -1,6 +1,8 @@
 // Settings' screen parts: the top bar lists scroll under, search-result headers, the default-browser banner, segmented rows.
 package com.jlees.minotes.ui.settings
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.background
@@ -38,7 +40,8 @@ internal fun TopBarOver(bg: Color, bar: @Composable () -> Unit, content: @Compos
 @Composable
 internal fun SectionHeader(icon: String?, title: String) {
     val ui = LocalUi.current
-    Row(Modifier.fillMaxWidth().padding(start = 8.dp, top = 20.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    // a heading to a screen reader too: it can jump from one to the next
+    Row(Modifier.fillMaxWidth().padding(start = 8.dp, top = 20.dp, bottom = 10.dp).semantics { heading() }, verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) Sym(icon, 18f, ui.cs.primary, Modifier.padding(end = 8.dp))
         Txt(title, 15f, ui.cs.primary, ui.bold)
     }

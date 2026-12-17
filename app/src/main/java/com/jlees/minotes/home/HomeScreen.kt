@@ -140,7 +140,7 @@ fun HomeScreen(vm: NotesViewModel, statusDp: Float, navDp: Float, imeDp: () -> F
                 SyncPull(vm) {
                 // (scrollable even when empty, so it can be pulled down to sync)
                 if (shown.isEmpty()) Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    if (vm.searching) EmptyState("search", "No Matches") else EmptyState("sticky_note_2", "No Notes Yet")
+                    if (vm.searching) EmptyState("search", "No Matches") else EmptyState("sticky_note_2", "No Notes Yet", hint = "Tap + to write one")
                 } else if (s.layout != NotesLayout.LIST) {
                     val pinned = shown.count { it.pinned }
                     val both = pinned > 0 && pinned < shown.size
@@ -301,10 +301,10 @@ private fun FolderChips(vm: NotesViewModel) {
         if (i >= 0) listState.animateScrollToItem(i.coerceAtLeast(0))
     }
     LazyRow(Modifier.fillMaxWidth(), listState, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        item(key = "all") { Chip("All Notes", live.size, vm.folder == null, onClick = { vm.showFolder(null) }) }
+        item(key = "all") { Chip("All Notes", live.size, vm.folder == null, onClick = { vm.showFolder(null) }, role = androidx.compose.ui.semantics.Role.Tab) }
         items(vm.notes.folders, key = { it.id }) { f ->
             Chip(f.name, live.count { it.folder == f.id }, vm.folder == f.id,
-                onClick = { vm.showFolder(f.id) }, onLongClick = { haptics?.longPress(); vm.ask = Ask.FolderMenu(f.id) })
+                onClick = { vm.showFolder(f.id) }, onLongClick = { haptics?.longPress(); vm.ask = Ask.FolderMenu(f.id) }, role = androidx.compose.ui.semantics.Role.Tab, onLongClickLabel = "Folder options")
         }
         item(key = "new") {
             Box(Modifier.size(40.dp).clip(CircleShape).background(ui.cs.surfaceContainerHigh).touchable { vm.ask = Ask.NewFolder() }, contentAlignment = Alignment.Center) {
@@ -327,7 +327,7 @@ private fun FilterChips(vm: NotesViewModel) {
     LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         item(key = "edited") {
             Box {
-                Chip(f.within?.label ?: "Any Time", null, f.within != null, onClick = { dates = true }, icon = "schedule")
+                Chip(f.within?.label ?: "Any Time", null, f.within != null, onClick = { dates = true }, icon = "schedule", role = null)
                 androidx.compose.material3.DropdownMenu(dates, { dates = false }, containerColor = ui.cs.surfaceContainer) {
                     (listOf(null) + Within.entries).forEach { w ->
                         androidx.compose.material3.DropdownMenuItem({ Txt(w?.label ?: "Any Time", 14f, ui.cs.onSurface, ui.semibold) },
@@ -347,14 +347,17 @@ private fun FilterChips(vm: NotesViewModel) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Chip(label: String, count: Int?, on: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, icon: String? = null) {
+private fun Chip(label: String, count: Int?, on: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, icon: String? = null,
+    /** How a screen reader reads it: the folder showing (a tab), a filter on or off (a check box), or null (a menu). */
+    role: androidx.compose.ui.semantics.Role? = androidx.compose.ui.semantics.Role.Checkbox, onLongClickLabel: String? = null) {
     val ui = LocalUi.current
     val bg by androidx.compose.animation.animateColorAsState(if (on) ui.cs.primaryContainer else ui.cs.surfaceContainerHigh, label = "chip")
     val fg = if (on) ui.cs.onPrimaryContainer else ui.cs.onSurfaceVariant
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Row(
         Modifier.pressScale(press).height(40.dp).clip(CircleShape).background(bg)
-            .combinedClickable(press, androidx.compose.material3.ripple(), onLongClick = onLongClick, onClick = onClick)
+            .combinedClickable(press, androidx.compose.material3.ripple(), onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, onClick = onClick)
+            .then(if (role != null) Modifier.onOff(on, role) else Modifier)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

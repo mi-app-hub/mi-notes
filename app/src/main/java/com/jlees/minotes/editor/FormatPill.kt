@@ -139,18 +139,20 @@ fun BoxScope.FormatPill(
                 .padding(horizontal = 10.dp),
         ) {
             Box { Row(Modifier.fillMaxWidth().height(70.dp).graphicsLayer { alpha = pillSwipeContentAlpha(dx.value, editor.canUndo, editor.canRedo) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-                Tool("text_format", "Text format", on = panel) {
+                // the title is text only: formats, lists and objects wait for the body
+                val body = !editor.inTitle()
+                Tool("text_format", "Text format", on = panel, enabled = body || panel, toggles = false) {
                     // opening: the selection is kept for the panel's controls, and the keyboard goes until it closes
                     if (panel) setPanel(false) else { insert = false; editor.holdSelection = true; editor.requestFocus(); editor.hideSelectionMenu(); editor.hideKeyboard(); setPanel(true) }
                 }
                 val para = editor.listAt()
                 // undo and redo are the Pill's sideways swipes, so their place here goes to bold and numbered lists
                 val bold = (editor.inline(Inline.WEIGHT) as? Int ?: 400) >= 600
-                Tool("format_bold", "Bold", on = bold) { editor.setInline(Inline.WEIGHT, if (bold) 400 else 700) }
-                Tool("checklist", "Checklist", on = para?.kind == ListKind.CHECK) { editor.list(ListKind.CHECK) }
-                Tool("format_list_bulleted", "Bulleted list", on = para?.kind == ListKind.BULLET) { editor.list(ListKind.BULLET) }
-                Tool("format_list_numbered", "Numbered list", on = para?.kind == ListKind.NUMBER) { editor.list(ListKind.NUMBER) }
-                Tool("add", "Insert") { setPanel(false); insert = true }
+                Tool("format_bold", "Bold", on = bold, enabled = body) { editor.setInline(Inline.WEIGHT, if (bold) 400 else 700) }
+                Tool("checklist", "Checklist", on = para?.kind == ListKind.CHECK, enabled = body) { editor.list(ListKind.CHECK) }
+                Tool("format_list_bulleted", "Bulleted list", on = para?.kind == ListKind.BULLET, enabled = body) { editor.list(ListKind.BULLET) }
+                Tool("format_list_numbered", "Numbered list", on = para?.kind == ListKind.NUMBER, enabled = body) { editor.list(ListKind.NUMBER) }
+                Tool("add", "Insert", enabled = body, toggles = false) { setPanel(false); insert = true }
             }
             PillSwipeArrows({ dx.value }, right = if (editor.canUndo) "undo" else null, left = if (editor.canRedo) "redo" else null, Modifier.matchParentSize()) }
         }
@@ -159,14 +161,14 @@ fun BoxScope.FormatPill(
 
 /** A round tool in the Pill: filled with the accent while [on]. */
 @Composable
-private fun Tool(icon: String, label: String, on: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+private fun Tool(icon: String, label: String, on: Boolean = false, enabled: Boolean = true, toggles: Boolean = true, onClick: () -> Unit) {
     val ui = LocalUi.current
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val bg by androidx.compose.animation.animateColorAsState(if (on) ui.cs.primaryContainer else Color.Transparent, label = "tool")
     val pop = popScale(on)
     Box(
         Modifier.size(52.dp).pressScale(press).graphicsLayer { scaleX = pop; scaleY = pop }.clip(CircleShape).background(bg)
-            .alpha(if (enabled) 1f else 0.38f).touchable(enabled, press, onClick),
+            .alpha(if (enabled) 1f else 0.38f).touchable(enabled, press, onClick).then(if (toggles) Modifier.onOff(on) else Modifier),
         contentAlignment = Alignment.Center,
     ) { Sym(icon, 28f, if (on) ui.cs.onPrimaryContainer else ui.cs.onSurface, label = label) }
 }

@@ -114,7 +114,13 @@ class NotesSync(
             s = folded
             // a second pass uploads the copies a conflict brought in
             for (pass in 0..1) {
-                val (next, copies) = syncNotes(s, files.values.toList(), root, busy, toTrash.map { it.folderId }.toSet())
+                val (next, copies) = try { syncNotes(s, files.values.toList(), root, busy, toTrash.map { it.folderId }.toSet()) }
+                catch (e: Exception) {
+                    // cut short (offline, Drive failing, the app closing): the notes already done are kept as done, or a
+                    // later edit to one would look like both sides changed and bring in a copy of the phone's own text
+                    partial?.let { withContext(kotlinx.coroutines.NonCancellable) { keepState(it) } }
+                    throw e
+                }
                 s = next
                 keepState(s)
                 if (!copies) break
@@ -126,10 +132,10 @@ class NotesSync(
             throw e // (the app closing, not a problem with Drive)
         } catch (e: DriveException) {
             problem = when {
-                e.code == 0 -> "Couldn't reach Google Drive"
+                e.code == 0 -> OFFLINE
                 e.busy -> "Google Drive is busy. It'll sync again shortly"
                 e.code == 401 || e.code == 403 -> SIGNED_OUT
-                else -> "Google Drive couldn't sync (error ${e.code})"
+                else -> "Google Drive had a problem. Try again in a moment" // (its code goes to the log, below)
             }
             android.util.Log.w("NotesSync", "sync failed: ${e.code} ${e.message}")
             false
@@ -221,6 +227,9 @@ class NotesSync(
         return s0.copy(folders = s0.folders.filter { it.folderId !in ids })
     }
 
+    /** What a pass over the notes had done when it stopped (kept by [run] when the pass fails partway). */
+    private var partial: SyncState? = null
+
     /** One pass over the notes; the second value: a conflict brought a copy in, to upload in another pass. */
     /** [deleted]: folders deleted on the phone whose Drive folders aren't trashed yet: a note new from Drive in one comes in with no folder. */
     private suspend fun syncNotes(s0: SyncState, remote: List<RemoteFile>, root: String, busy: () -> String?, deleted: Set<String>): Pair<SyncState, Boolean> {
@@ -246,6 +255,8 @@ class NotesSync(
             synced[n.id] = SyncedNote(n.id, fileId, md5(noteToMarkdown(n)), remoteMd5, n.folder, n.pinned, n.color, n.deletedAt != null, n.reminder)
         }
 
+        partial = null
+        try {
         // the notes as planned: one changed on the phone while this sync runs (typed in, pinned) is left for the next sync,
         // which that change starts, rather than done from what it was (and recorded as in step when it isn't)
         // a locked note isn't synced at all: to sync it's as if it weren't on the phone (its file in Drive goes to the
@@ -277,6 +288,9 @@ class NotesSync(
                     var n = notes[a.noteId] ?: continue
                     if (a.pullText || a.conflict) {
                         val md = io { drive.download(r.id) }
+                        // typed in (or opened in the editor) while it came down: the phone's text stays, for the next
+                        // sync to weigh against Drive's
+                        if (notes[a.noteId] !== planned[a.noteId] || a.noteId == busy()) continue
                         val from = markdownToNote(md, r.name.removeSuffix(".md"), a.noteId, now)
                         if (a.conflict) {
                             // both changed: the phone's text stays, the file's comes in beside it as a note of its own
@@ -305,6 +319,7 @@ class NotesSync(
                 is NoteAction.Forget -> synced.remove(a.noteId)
             }
         }
+        } finally { partial = s0.copy(notes = synced.values.toList()) }
         return s0.copy(notes = synced.values.toList()) to copies
     }
 
@@ -317,6 +332,7 @@ class NotesSync(
     companion object {
         private const val KEY = "sync"
         const val SIGNED_OUT = "Sign in to Google again to keep syncing"
+        const val OFFLINE = "Couldn't reach Google Drive. Check your connection"
         fun md5(s: String): String = MessageDigest.getInstance("MD5").digest(s.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
     }
 }

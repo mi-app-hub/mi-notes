@@ -53,8 +53,7 @@ fun SettingsView(vm: NotesViewModel) {
     val q = search.trim().lowercase()
     val visible = if (q.isEmpty()) emptyList() else groups.mapNotNull { g ->
         val placed = placeRows(g.rows).filter { !it.row.header }
-        val hits = if (g.title.lowercase().contains(q)) placed
-            else placed.filter { it.row.label.lowercase().contains(q) || it.row.keywords.contains(q) || it.heading?.lowercase()?.contains(q) == true }
+        val hits = placed.filter { settingMatches(q, g.title, it.row.label, it.row.keywords, it.heading) }
         hits.takeIf { it.isNotEmpty() }?.let { g to it }
     }
     // opened at a setting in particular (the home page's "Sync is off": Sync with Google Drive), lit up as a search
@@ -157,4 +156,13 @@ fun SettingsView(vm: NotesViewModel) {
         ) { Page(it) }
         SheetSearchPill(search, { vm.settingsSearch = it; if (it.isNotEmpty()) openId = null })
     }
+}
+
+/**
+ * Whether a setting answers [query]: every word of it somewhere in the section's [section] title, the row's [label],
+ * its [keywords] or its [heading] ("dark mode" finds Theme, whose keywords have both words, apart).
+ */
+internal fun settingMatches(query: String, section: String, label: String, keywords: String, heading: String?): Boolean {
+    val where = "$section $label $keywords ${heading.orEmpty()}".lowercase()
+    return query.lowercase().split(' ').filter { it.isNotBlank() }.all { it in where }
 }

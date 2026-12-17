@@ -48,10 +48,10 @@ fun DialogCard(
 
 /** Dialog text action (M3 dialogs use text buttons); [destructive] uses the error color. */
 @Composable
-fun DialogAction(text: String, destructive: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun DialogAction(text: String, destructive: Boolean = false, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val cs = LocalUi.current.cs
-    TextButton(onClick, modifier) {
-        Text(text, color = if (destructive) cs.error else cs.primary, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
+    TextButton(onClick, modifier, enabled = enabled) {
+        Text(text, color = (if (destructive) cs.error else cs.primary).copy(alpha = if (enabled) 1f else 0.38f), style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
     }
 }
 

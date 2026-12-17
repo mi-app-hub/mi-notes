@@ -55,6 +55,8 @@ fun SwipeActionRow(
     askDelete: ((answer: (Boolean) -> Unit) -> Unit)? = null,
     /** The right swipe's icon and screen-reader name (mi. Notes: pin). */
     editIcon: String = "edit", editLabel: String = "Edit",
+    /** The delete's screen-reader name ("Delete Forever" where it can't be undone). */
+    deleteLabel: String = "Delete",
     content: @Composable () -> Unit,
 ) {
     val ui = LocalUi.current
@@ -93,7 +95,7 @@ fun SwipeActionRow(
                 // screen readers can't swipe: the same actions, as accessibility actions on the row
                 Modifier.semantics {
                     customActions = listOfNotNull(
-                        CustomAccessibilityAction("Delete") { onDelete(); true },
+                        CustomAccessibilityAction(deleteLabel) { askDelete?.invoke { } ?: onDelete(); true }, // asks first, as the swipe does,
                         onEdit?.let { edit -> CustomAccessibilityAction(editLabel) { edit(); true } },
                     )
                 }.offset { IntOffset(tx.roundToInt(), 0) }.draggable(

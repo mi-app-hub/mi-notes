@@ -1,6 +1,11 @@
 // Shared UI primitives: Material 3 Expressive theme glue (color roles, Google Sans Flex, Material Symbols, motion).
 package com.jlees.minotes.ui.common
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.CompositionLocalProvider
 
 import androidx.compose.runtime.compositionLocalOf
@@ -104,7 +109,6 @@ object Motion {
     fun <T> fastSpatial(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.6f, stiffness = 800f) // pill swap, sheet open
     fun <T> spatial(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.8f, stiffness = 380f)     // settles, resets
     fun <T> noBounce(): FiniteAnimationSpec<T> = spring(dampingRatio = 1f, stiffness = 600f)      // settles without overshoot (the Pill growing, the switcher's search)
-    fun <T> playful(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.5f, stiffness = 300f)     // toys (a fidget logo)
     fun <T> springBack(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.45f, stiffness = 500f) // the Pill settling after a drag
 
     /** Something arriving (a panel, a dialog): fast at first, settling gently into place (Material's emphasized decelerate). */
@@ -145,7 +149,7 @@ val LocalUi = staticCompositionLocalOf { UiConfig() }
  */
 val UiConfig.mainAction: Color get() = vivid ?: cs.primary
 /** What sits on [mainAction]: white, or black on a light accent (yellow). */
-val UiConfig.onMainAction: Color get() = if (vivid == null) cs.onPrimary else if (vivid.luminance() > 0.6f) Color.Black else Color.White
+val UiConfig.onMainAction: Color get() = if (vivid == null) cs.onPrimary else inkOn(vivid)
 
 /**
  * Whether one-line text that doesn't fit pans here ([panIfLong]) or ends in "…". Each place that may pan (Settings, the
@@ -213,6 +217,22 @@ fun Sym(name: String, size: Float, color: Color, modifier: Modifier = Modifier, 
     // [label]: what a screen reader says for an icon-only control; icons beside their own text stay silent
     Icon(painterResource(res), label, modifier.size(size.dp), tint = color)
 }
+
+/** A control that's on or off (a format, one of a few choices, a folder showing): read out as such by a screen reader. */
+fun Modifier.onOff(on: Boolean, role: androidx.compose.ui.semantics.Role = androidx.compose.ui.semantics.Role.Switch): Modifier =
+    semantics {
+        this.role = role
+        if (role == androidx.compose.ui.semantics.Role.Switch || role == androidx.compose.ui.semantics.Role.Checkbox)
+            toggleableState = androidx.compose.ui.state.ToggleableState(on)
+        else selected = on
+    }
+
+/** A colour swatch, read out by its [name], and whether it's the one chosen. */
+fun Modifier.swatchOf(name: String, on: Boolean): Modifier =
+    semantics { contentDescription = name }.onOff(on, androidx.compose.ui.semantics.Role.RadioButton)
+
+/** What reads on [c]: black on a light colour (yellow), white otherwise (the main action's +, a chosen swatch's check). */
+fun inkOn(c: Color): Color = if (c.luminance() > 0.6f) Color.Black else Color.White
 
 /** Clickable with the Material ripple. Clip the modifier first for a shaped ripple. */
 fun Modifier.touchable(enabled: Boolean = true, source: androidx.compose.foundation.interaction.MutableInteractionSource? = null, onClick: () -> Unit): Modifier =
@@ -288,13 +308,6 @@ fun RowIconTile(
 
 // ---- animation without recomposition: these read their value during layout only, so an animating value re-lays-out
 // the element each frame instead of recomposing (re-running) everything inside it.
-
-/** Height in dp from an animated value. */
-fun Modifier.heightDp(dp: () -> Float) = layout { m, c ->
-    val h = dp().coerceAtLeast(0f).dp.roundToPx()
-    val p = m.measure(c.copy(minHeight = h, maxHeight = h))
-    layout(p.width, h) { p.place(0, 0) }
-}
 
 /** Padding in dp from animated values. */
 fun Modifier.paddingDp(start: () -> Float = { 0f }, top: () -> Float = { 0f }, end: () -> Float = { 0f }, bottom: () -> Float = { 0f }) = layout { m, c ->

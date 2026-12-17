@@ -28,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -172,9 +173,10 @@ fun rememberScanner(onText: (RichText) -> Unit): Scanner {
     val photo = remember { File(ctx.cacheDir, "scan/photo.jpg").apply { parentFile?.mkdirs() } }
     val photoUri = remember { FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", photo) }
     fun read(uri: Uri) = scope.launch {
-        Notices.show("Reading text…")
-        val text = runCatching { readText(ctx, uri) }.getOrNull()
-        if (uri == photoUri) photo.delete()
+        val reading = Notices.working("Reading text…") // stays until the text comes, however long it takes
+        val text = try { runCatching { readText(ctx, uri) }.getOrNull() } finally { Notices.done(reading) }
+        if (uri == photoUri) photo.delete() // read or not, the camera's photo goes
+        if (!isActive) return@launch // the note closed meanwhile: nothing went wrong, so nothing to say
         when {
             text == null -> Notices.show("Couldn't read that picture")
             text.text.isBlank() -> Notices.show("No text found")

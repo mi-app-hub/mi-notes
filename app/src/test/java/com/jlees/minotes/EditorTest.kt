@@ -129,6 +129,91 @@ class EditorTest {
         assertEquals("Body!", e.body().text)
     }
 
+    @Test fun aKeyboardCorrectingAWordKeepsItsFormatting() {
+        // some keyboards correct a word by deleting it, then typing the fix: an item's only word, and a styled word
+        for (rt in listOf(
+            RichText("Mlik", listOf(Span(0, 4, SpanType.PARA, "check"))),
+            RichText("so mlik now", listOf(Span(0, 11, SpanType.PARA, "bullet"), Span(3, 7, SpanType.ITALIC))),
+        )) {
+            val e = editor(rt)
+            e.requestFocus()
+            val end = rt.text.indexOf("lik") + 3
+            e.setSelection(end)
+            val ic = e.keyboard()
+            ic.beginBatchEdit(); ic.deleteSurroundingText(4, 0); ic.commitText(if (end == 4) "Milk" else "milk", 1); ic.endBatchEdit()
+            assertEquals(rt.copy(text = rt.text.replace("lik", "ilk")), saved())
+        }
+    }
+
+    @Test fun aScreenReaderHearsTheHintsAndWhetherAnItemIsTicked() {
+        fun NoteEditText.info() = android.view.accessibility.AccessibilityNodeInfo().also { onInitializeAccessibilityNodeInfo(it) }
+        assertEquals("Title", titled("", RichText("")).info().hintText) // only drawn otherwise
+        assertEquals("Start writing", titled("Shop", RichText("")).info().hintText)
+        val e = titled("Shop", RichText("milk\neggs", listOf(Span(0, 4, SpanType.PARA, "check", checked = true), Span(5, 9, SpanType.PARA, "check"))))
+        e.requestFocus()
+        e.setSelection(7) // in "milk", ticked
+        assertEquals("Ticked", e.info().stateDescription)
+        e.setSelection(12) // in "eggs"
+        assertEquals("Not ticked", e.info().stateDescription)
+    }
+
+    // ---- the title is text only: nothing but words ever goes in it
+
+    @Test fun attachingWithTheCursorInTheTitlePutsItInTheBody() {
+        val e = titled("", RichText("")) // a new note: the cursor starts in its empty title
+        e.requestFocus(); e.setSelection(0)
+        e.insertAttachments(listOf(com.jlees.minotes.notes.Attachment("abc.pdf", "Plan.pdf")))
+        assertEquals("", e.title()) // not the PDF's object character
+        assertEquals(listOf("abc.pdf"), e.body().attachments.map { it.file }) // so the viewer finds it in the note
+    }
+
+    @Test fun aDividerOrScanFromTheTitleGoesToTheBody() {
+        val e = titled("Shop", RichText("milk"))
+        e.requestFocus(); e.setSelection(2)
+        e.insertDivider()
+        e.setSelection(1)
+        e.insertLines(RichText("eggs"))
+        assertEquals("Shop", e.title())
+        assertEquals(true, e.body().spans.any { it.type == SpanType.DIVIDER })
+        assertEquals(true, e.body().text.contains("eggs"))
+    }
+
+    @Test fun anObjectJoinedOntoTheTitleGoesBackDown() {
+        val e = titled("Shop", RichText("\uFFFC\nmilk", listOf(Span(0, 1, SpanType.ATTACHMENT, "abc.jpg", name = "map.jpg"))))
+        e.requestFocus(); e.setSelection(5)
+        e.text.delete(4, 5) // a backspace at the start of the body joins its picture onto the title
+        assertEquals("Shop", e.title())
+        assertEquals(listOf("abc.jpg"), e.body().attachments.map { it.file })
+    }
+
+    @Test fun aTitleSavedWithAnObjectOpensAsTextOnly() {
+        assertEquals("Plan", titled("\uFFFCPlan", RichText("")).title()) // from before the title was kept text only
+    }
+
+    @Test fun undoingARemovedPictureIntoAnEmptiedBodyDoesntCrash() {
+        val e = titled("Trip", RichText("\uFFFC", listOf(Span(0, 1, SpanType.ATTACHMENT, "abc.jpg", name = "map.jpg"))))
+        e.requestFocus()
+        val at = e.removeAttachment("abc.jpg")
+        e.text.delete(e.titleEnd(), e.titleEnd() + 1) // a backspace at the empty body's start joins it onto the title
+        e.putBackAttachment(at, com.jlees.minotes.notes.Attachment("abc.jpg", "map.jpg")) // Undo
+        assertEquals("Trip", e.title())
+        assertEquals(listOf("abc.jpg"), e.body().attachments.map { it.file })
+    }
+
+    @Test fun aNoteOpenedWithoutATapHasItsToolsReady() {
+        // opened, not tapped yet: the tools act on the body, not the title (where they'd all stand aside); kept as a
+        // guard, since a change to how a note loads could put the remembered cursor back in the title
+        assertEquals(false, titled("Shop", RichText("milk")).inTitle())
+    }
+
+    @Test fun theFormatToolsStandAsideInTheTitle() {
+        val e = titled("Shop", RichText("milk"))
+        e.requestFocus(); e.setSelection(2)
+        assertEquals(true, e.inTitle())
+        e.setSelection(6)
+        assertEquals(false, e.inTitle())
+    }
+
     @Test fun aHeldSelectionGrowsWhenItsHandleIsDragged() {
         val e = editor(RichText("hello world"))
         e.requestFocus()

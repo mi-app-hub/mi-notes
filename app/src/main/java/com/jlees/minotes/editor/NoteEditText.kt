@@ -38,7 +38,7 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
     /** A PDF tile's colour, and a picture's until it's read (set from the theme, as the inks are). */
     var tileFill = 0x33FFFFFF
         set(v) { if (field != v) { field = v; redrawAttachments { true } } }
-    /** Ticked items move below the rest of their checklist (Settings › Notes › Checked Items to Bottom). */
+    /** Ticked items move below the rest of their checklist (Settings › Notes › Checked to Bottom). */
     var checkedToBottom = false
     /** A tap on the text brings the keyboard up (off while the format panel is open: a tap there only moves the cursor). */
     var tapOpensKeyboard = true
@@ -127,9 +127,10 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
             override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {
                 typingNow = true
                 if (busy) return
-                // deleting lines (or a selection) that leaves its line empty takes the list or block with them: select all and
-                // delete, and no lone bullet is left behind. One backspace emptying an item keeps its marker, as in any editor
-                clearedAt = if (after == 0 && count > 0 && (count > 1 || s[start] == '\n')) start else -1
+                // deleting across lines that leaves its line empty takes the list or block with them: select all and
+                // delete, and no lone bullet is left behind. Emptying an item within its line keeps its marker, as in any
+                // editor: a backspace, or a keyboard correcting the item's only word (some delete it, then type the fix)
+                clearedAt = if (after == 0 && count > 0 && (start until start + count).any { s[it] == '\n' }) start else -1
             }
             override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {
                 if (busy) return
@@ -208,6 +209,11 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
     var committedTitle = ""; private set
 
     /** Where the title line ends (its line break); -1 without a title. */
+    /** The cursor (or a selection's start) is in the title: it's text only, so the format controls stand aside. */
+    fun inTitle(): Boolean = titled && sel().first <= titleEnd()
+    /** Where an object or scanned lines go: the selection; from the title (text only), the start of the body instead. */
+    private fun insertSel(): Pair<Int, Int> = if (inTitle()) (titleEnd() + 1).coerceAtMost(length() - 1).let { it to it } else sel()
+
     fun titleEnd(): Int = if (!titled) -1 else text.indexOf('\n').let { if (it < 0) length() else it }
     fun title(): String = if (titled) text.substring(0, titleEnd()) else ""
     /** The note's body: everything after the title line. */
@@ -224,7 +230,20 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
      */
     private fun fixTitle(e: Editable) {
         if (!titled) return
-        val te = e.indexOf('\n').let { if (it < 0) e.length else it }
+        // text only: an object (a picture, a PDF, a divider) that reaches the title, pasted or joined onto it by a
+        // backspace, goes down to the body on a line of its own; one with nothing drawn for it is dropped
+        fun titleEndIn() = e.indexOf('\n').let { if (it < 0) e.length else it }
+        var k = e.indexOf(OBJECT_CHAR)
+        while (k in 0 until titleEndIn()) {
+            val drawn = e.getSpans(k, k + 1, AttachmentSpan::class.java).isNotEmpty() || e.getSpans(k, k + 1, DividerSpan::class.java).isNotEmpty()
+            if (!drawn) e.delete(k, k + 1)
+            else {
+                if (k + 1 < e.length && e[k + 1] != '\n') e.insert(k + 1, "\n")
+                e.insert(k, "\n")
+            }
+            k = e.indexOf(OBJECT_CHAR)
+        }
+        val te = titleEndIn()
         e.getSpans(0, e.length, TitleSpan::class.java).forEach { e.removeSpan(it) }
         for (sp in e.getSpans(0, te + 1, Any::class.java)) {
             if (!(sp is ParaSpan || sp is AlignSpan || sp is BlockSpan || sp is WeightSpan || sp is ItalicSpan || sp is UnderlinedSpan ||
@@ -240,7 +259,7 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
     /** Shows [rt] (a note opened), with [title] as its first line when given: history starts fresh from it. */
     fun load(rt: RichText, title: String? = null) {
         titled = title != null
-        val t = title.orEmpty().replace('\n', ' ')
+        val t = title.orEmpty().replace('\n', ' ').filter { it != OBJECT_CHAR } // (a title is text only)
         val all = if (title == null) rt else RichText(t + "\n" + rt.text, rt.spans.map { it.copy(start = it.start + t.length + 1, end = it.end + t.length + 1) })
         committedTitle = t
         busy = true
@@ -300,7 +319,7 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
      */
     fun insertAttachments(list: List<com.jlees.minotes.notes.Attachment>) {
         if (list.isEmpty()) return
-        val (s, e) = sel()
+        val (s, e) = insertSel()
         edit { t ->
             t.delete(s, e)
             var at = s
@@ -331,7 +350,9 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
     /** [a] back on a line of its own at [at] (where [removeAttachment] took it from), whatever was typed since. */
     fun putBackAttachment(at: Int, a: com.jlees.minotes.notes.Attachment) {
         edit { t ->
-            var p = at.coerceIn(0, t.length - 1)
+            // never back into the title (a body emptied right up to the title's line break leaves no room: the end, then)
+            val min = if (titled) (titleEnd() + 1).coerceAtMost(t.length - 1) else 0
+            var p = at.coerceIn(min, t.length - 1)
             if (p > 0 && t[p - 1] != '\n') { t.insert(p, "\n"); p++ }
             t.insert(p, "$OBJECT_CHAR\n")
             t.setSpan(AttachmentSpan(a.file, a.name, attachmentDrawable(a.file, a.name)), p, p + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -372,7 +393,7 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
         if (f != null && f.exists()) android.graphics.BitmapFactory.decodeFile(f.path, header)
         val ok = header.outWidth > 0 && header.outHeight > 0
         val h = if (ok) (header.outHeight * w.toFloat() / header.outWidth).toInt().coerceAtMost((w * 1.6f).toInt()) else (160 * d).toInt()
-        val late = LateDrawable(12 * d, tileFill, missing = !ok).apply { setBounds(0, 0, w, h) }
+        val late = LateDrawable(12 * d, tileFill, missing = !ok, label = "This picture isn't on this phone yet", ink = ParaSpan.Look.ink, d = d).apply { setBounds(0, 0, w, h) }
         if (ok) decoder.execute {
             val bmp = runCatching { com.jlees.minotes.attach.Attachments.thumbnail(context, a, w) }.getOrNull() ?: return@execute
             main.post { late.inner = android.graphics.drawable.BitmapDrawable(resources, bmp); redraw(late) }
@@ -415,7 +436,7 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
     private var downOnAttachment: AttachmentSpan? = null
 
     fun insertDivider() {
-        val (s, e) = sel()
+        val (s, e) = insertSel()
         edit { t ->
             t.delete(s, e)
             val before = if (s > 0 && t[s - 1] != '\n') "\n" else ""
@@ -434,7 +455,7 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
      * beside it; its lines are plain or list items as scanned, whatever list the cursor was in.
      */
     fun insertLines(rt: RichText) {
-        val (a, b) = sel()
+        val (a, b) = insertSel()
         edit { t ->
             val before = if (a > 0 && t[a - 1] != '\n') "\n" else ""
             val after = if (b < t.length - 1 && t[b] != '\n') "\n" else "" // (the last character is the hidden line break)
@@ -546,6 +567,7 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
         if (isFocused || busy || typingNow) { selS = minOf(selStart, selEnd).coerceAtLeast(0); selE = maxOf(selStart, selEnd).coerceAtLeast(0) }
         else return // focus going elsewhere collapsed it: keep the one the controls act on
         if (!busy && !typingNow) pending.clear() // a style picked for the cursor applies only where it was picked
+        sayTickOnNewLine()
         // a new selection made while the format panel is open (after a tap let go of the last one) is held too, so every
         // change from the panel keeps it selected rather than the first one collapsing it
         if (!tapOpensKeyboard && !busy && !typingNow && !holdSelection && selS != selE) holdSelection = true
@@ -565,7 +587,10 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
                 if (beforeLength == 1 && afterLength == 0 && takeMarkerOff()) return true
                 val room = (last() - maxOf(selectionEnd, 0)).coerceAtLeast(0)
-                return super.deleteSurroundingText(beforeLength, afterLength.coerceAtMost(room))
+                // a keyboard correcting a word may delete it and then type the fix: the fix keeps the word's style
+                val a = (selectionStart - beforeLength).coerceAtLeast(0); val b = (selectionEnd + afterLength.coerceAtMost(room)).coerceAtMost(length())
+                val styles = if (a < b) Inline.entries.mapNotNull { k -> inlineValue(text, a, b, k)?.takeIf { it != defaultOf(k) }?.let { k to it } } else emptyList()
+                return super.deleteSurroundingText(beforeLength, afterLength.coerceAtMost(room)).also { styles.forEach { (k, v) -> pending[k] = v } }
             }
             override fun sendKeyEvent(event: KeyEvent): Boolean =
                 if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_DEL && takeMarkerOff()) true else super.sendKeyEvent(event)
@@ -719,6 +744,17 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
         return paraAt(text, p)?.takeIf { it.kind == ListKind.CHECK }?.let { p to it.checked }
     }
 
+    private var saidTickAt = -1
+    /** A screen reader moving onto another checklist item hears whether it's ticked (the box is only drawn). */
+    private fun sayTickOnNewLine() {
+        val am = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+        if (am?.isTouchExplorationEnabled != true) return
+        val item = checkItemAtCursor()
+        if (busy || typingNow) { saidTickAt = item?.first ?: -1; return } // typing, or ticking (which says so itself)
+        if (item?.first != saidTickAt && item != null) @Suppress("DEPRECATION") announceForAccessibility(if (item.second) "Ticked" else "Not ticked")
+        saidTickAt = item?.first ?: -1
+    }
+
     /** Ticks or unticks the checklist item the cursor is in, as tapping its box does. False when it isn't in one. */
     fun toggleCheckAtCursor(): Boolean {
         val (p, wasTicked) = checkItemAtCursor() ?: return false
@@ -729,7 +765,17 @@ class NoteEditText(ctx: Context) : EditText(ctx) {
 
     override fun onInitializeAccessibilityNodeInfo(info: android.view.accessibility.AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
+        // the hints onDraw paints, said too: an empty title or body isn't just "edit box"
+        if (titled) {
+            val te = titleEnd()
+            info.hintText = when {
+                te == 0 -> "Title"
+                te + 1 < length() && showsPlaceholder(text.subSequence(te + 1, length()) as Spanned) -> "Start writing"
+                else -> null
+            }
+        }
         checkItemAtCursor()?.let { (_, ticked) ->
+            if (android.os.Build.VERSION.SDK_INT >= 30) info.stateDescription = if (ticked) "Ticked" else "Not ticked"
             info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(com.jlees.minotes.R.id.tick_item, if (ticked) "Untick item" else "Tick item"))
         }
         attachmentAtCursor()?.let { a ->

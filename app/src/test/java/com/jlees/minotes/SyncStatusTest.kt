@@ -14,7 +14,8 @@ class SyncStatusTest {
     @Test fun saysWhatSyncIsDoing() {
         assertEquals("Syncing…", syncStatus(true, null, 0, now).second)
         assertEquals("Sign in again", syncStatus(false, NotesSync.SIGNED_OUT, now, now).second)
-        assertEquals("Not synced", syncStatus(false, "Couldn't reach Google Drive", now, now).second)
+        assertEquals("Not synced", syncStatus(false, "Google Drive had a problem. Try again in a moment", now, now).second)
+        assertEquals("Offline", syncStatus(false, com.jlees.minotes.sync.NotesSync.OFFLINE, now, now).second) // no connection says so
         assertEquals("Not synced yet", syncStatus(false, null, 0, now).second)
         assertEquals("Synced just now", syncStatus(false, null, now - 20_000, now).second)
         assertEquals(true, syncStatus(false, null, now - 5 * 60_000, now).second.startsWith("Synced 5 min"))

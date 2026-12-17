@@ -1,6 +1,7 @@
 // Recently Deleted: notes you deleted, kept for 30 days. Tap one to put it back; swipe it left to delete it for good.
 package com.jlees.minotes.trash
 
+import com.jlees.minotes.notes.matchesSearch
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,7 +23,7 @@ fun TrashView(vm: NotesViewModel) {
     val ui = LocalUi.current
     var query by remember { mutableStateOf("") }
     val now = remember { System.currentTimeMillis() }
-    val notes = trashed(vm.notes.notes).filter { query.isBlank() || displayTitle(it).contains(query, true) || it.body.plain.contains(query, true) }
+    val notes = trashed(vm.notes.notes).filter { query.isBlank() || displayTitle(it).contains(query, true) || matchesSearch(it, query) }
     val rowH = rowHeight(vm.settings.uiPadding, vm.settings.fontScale) + 8f
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -36,7 +37,7 @@ fun TrashView(vm: NotesViewModel) {
             items(notes, key = { it.id }) { n ->
                 SwipeActionRow(
                     null, onDelete = { vm.deleteForever(n.id) }, Modifier.animateItem(),
-                    onEdit = { vm.notes.restore(n.id); Notices.show("Restored", done = true) }, editIcon = "restore_from_trash", editLabel = "Restore",
+                    onEdit = { vm.restoreFromTrash(listOf(n.id)) }, editIcon = "restore_from_trash", editLabel = "Restore", deleteLabel = "Delete Forever",
                     // it can't be undone, so it asks; the row springs back meanwhile (and goes once you say yes)
                     askDelete = { answer ->
                         answer(false)
@@ -44,7 +45,7 @@ fun TrashView(vm: NotesViewModel) {
                     },
                 ) { ListRowPan {
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = rowH.dp).listRow().touchable { vm.notes.restore(n.id); Notices.show("Restored", done = true) }.padding(horizontal = 15.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().heightIn(min = rowH.dp).listRow().touchable { vm.restoreFromTrash(listOf(n.id)) }.padding(horizontal = 15.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RowIconTile(color = if (n.color == com.jlees.minotes.notes.NoteColor.NONE) rowTileColor() else noteCard(n.color)) { Sym("sticky_note_2", 22f, ui.cs.onSurfaceVariant) }
@@ -59,7 +60,7 @@ fun TrashView(vm: NotesViewModel) {
             }
         }
         SheetSearchPill(query, { query = it }, placeholder = "Search deleted notes", menu = { close ->
-            SheetMenuItem("restore_from_trash", "Restore All") { close(); trashed(vm.notes.notes).forEach { vm.notes.restore(it.id) }; Notices.show("Restored all", done = true) }
+            SheetMenuItem("restore_from_trash", "Restore All") { close(); vm.restoreFromTrash(trashed(vm.notes.notes).map { it.id }) }
             SheetMenuItem("delete_forever", "Empty Recently Deleted") { close(); vm.emptyTrash() }
         })
     }

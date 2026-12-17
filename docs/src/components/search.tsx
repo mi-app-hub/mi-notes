@@ -24,10 +24,10 @@ const MOCK_DATA: SearchResult[] = [
   { title: "Formatting", type: "User Guide", href: "/user#formatting", excerpt: "Title, Heading, Subheading; bold, italic, underline; sizes, colours, highlights, alignment." },
   { title: "Text Color and Highlight", type: "User Guide", href: "/user#formatting", excerpt: "Pick a colour for the letters or for behind them." },
   { title: "Lists & Blocks", type: "User Guide", href: "/user#lists", excerpt: "Enter carries a list on; Enter twice ends it. Backspace at the start takes the marker off." },
-  { title: "Checklists", type: "User Guide", href: "/user#checklists", excerpt: "Tap a checkbox to tick it off; ticked items can move to the bottom." },
+  { title: "Checklists", type: "User Guide", href: "/user#checklists", excerpt: "Tap a checkbox to tick it off; checked items can move to the bottom." },
   { title: "Dividers, Quotes, Code and Callouts", type: "User Guide", href: "/user#blocks", excerpt: "The + in the toolbar adds a divider, quote, code block or callout." },
   { title: "Scan Text", type: "User Guide", href: "/user#scan", excerpt: "Scan text from a photo or a picture into a note, read on your phone, with its lists and checklists." },
-  { title: "Pictures and PDFs", type: "User Guide", href: "/user#attachments", excerpt: "+ › Attach puts a picture or a PDF in the note where the cursor is." },
+  { title: "Pictures and PDFs", type: "User Guide", href: "/user#attachments", excerpt: "+ › Attach puts a picture or a PDF in the note where the cursor is, below the title." },
   { title: "Tags", type: "User Guide", href: "/user#tags", excerpt: "Write #tags anywhere in a note; search can narrow to them." },
   { title: "Reminders", type: "User Guide", href: "/user#reminders", excerpt: "Remind Me in a note's menu: once or repeating, as a notification." },
   { title: "Locked Notes", type: "User Guide", href: "/user#locked-notes", excerpt: "Lock a note: it opens with your fingerprint or screen lock, and never syncs." },
@@ -38,7 +38,7 @@ const MOCK_DATA: SearchResult[] = [
   { title: "Lock After", type: "Settings", href: "/user#security-settings", excerpt: "How long mi. Notes can be away before it asks again." },
   { title: "Drive Storage", type: "Settings", href: "/user#sync", excerpt: "How full your Google Drive is, and how large your notes backup there is." },
   { title: "Pull to Refresh", type: "Settings", href: "/user#customization", excerpt: "Pull your notes down to sync with Google Drive." },
-  { title: "Folders", type: "User Guide", href: "/user#folders", excerpt: "Folder chips across the top; hold a chip to rename or delete it." },
+  { title: "Folders", type: "User Guide", href: "/user#folders", excerpt: "Folder chips across the top; hold a chip (or ⋮ › Folder) to rename or delete it." },
   { title: "Hold a Note", type: "User Guide", href: "/user#hold", excerpt: "Hold to pick it up and drag it; let go without moving for its menu." },
   { title: "Note Menu", type: "User Guide", href: "/user#note-menu", excerpt: "Pin, share, move, rename, colour, Markdown, export, duplicate and info." },
   { title: "Swipe Rows", type: "User Guide", href: "/user#swipe-rows", excerpt: "In the List layout, swipe a note left to delete it or right to pin it." },
@@ -75,7 +75,7 @@ const MOCK_DATA: SearchResult[] = [
   { title: "Preview Lines", type: "Settings", href: "/user#setting-preview-lines", excerpt: "How much of each note its card shows." },
   { title: "Show Dates", type: "Settings", href: "/user#setting-show-dates", excerpt: "When each note was last edited." },
   { title: "Text Size", type: "Settings", href: "/user#setting-text-size", excerpt: "The size of the text in your notes." },
-  { title: "Checked Items to Bottom", type: "Settings", href: "/user#setting-checked-items-to-bottom", excerpt: "Ticked items move below the rest of their checklist." },
+  { title: "Checked to Bottom", type: "Settings", href: "/user#setting-checked-to-bottom", excerpt: "Checked items move below the rest of their checklist." },
 
   // Gestures
   { title: "Long Press to Search", type: "Settings", href: "/user#setting-long-press-to-search", excerpt: "Hold the home Pill to search your notes." },
@@ -95,6 +95,7 @@ const MOCK_DATA: SearchResult[] = [
 
   // About
   { title: "Check for Updates", type: "Settings", href: "/user#setting-check-for-updates", excerpt: "Ask GitHub for a newer version now." },
+  { title: "What's New", type: "Settings", href: "/user#setting-whats-new", excerpt: "What changed in this version of mi. Notes." },
   { title: "Gesture Walkthrough", type: "Settings", href: "/user#setting-gesture-walkthrough", excerpt: "Try every swipe again, step by step." },
   { title: "Report a Bug", type: "Settings", href: "/user#setting-report-a-bug", excerpt: "Tell us what isn't working, on GitHub." },
   { title: "Suggest a Feature", type: "Settings", href: "/user#setting-suggest-a-feature", excerpt: "Share an idea for mi. Notes, on GitHub." },

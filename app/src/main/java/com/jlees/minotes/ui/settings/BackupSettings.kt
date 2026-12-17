@@ -20,12 +20,12 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.util.UUID
 
-fun backupSection(vm: NotesViewModel) = SettingsSection("data", "Backup & Reset", "save", "Back up, restore, reset", listOf(
+fun backupSection(vm: NotesViewModel) = SettingsSection("data", "Backup & Reset", "save", "Back up, sync, restore, reset", listOf(
     SettingsHeading("Backup"),
     SettingsRow("Back Up", "backup export save file notes settings") { BackupItem(vm) },
     SettingsRow("Restore", "restore import load backup file") { RestoreItem(vm) },
     SettingsHeading("Markdown"),
-    SettingsRow("Export as Markdown", "export markdown md files zip obsidian") { MarkdownExportItem(vm) },
+    SettingsRow("Export as Markdown", "export notes markdown md files zip obsidian") { MarkdownExportItem(vm) },
     SettingsRow("Import Notes", "import markdown md text txt files") { ImportNotesItem(vm) },
 ) + com.jlees.minotes.sync.syncRows(vm) + listOf(
     SettingsHeading("Reset"),
@@ -122,7 +122,8 @@ private fun ImportNotesItem(vm: NotesViewModel) {
             }
         }
     }
-    Item("add", "Import Notes", "Markdown or text files become notes in the folder showing", onClick = { opener.launch(arrayOf("text/*", "application/octet-stream")) })
+    val into = vm.notes.folder(vm.folder)?.name ?: "All Notes" // the folder open on the home page
+    Item("add", "Import Notes", "Markdown or text files become notes in $into", onClick = { opener.launch(arrayOf("text/*", "application/octet-stream")) })
 }
 
 private fun nameOf(ctx: android.content.Context, uri: Uri): String =
